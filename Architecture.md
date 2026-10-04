@@ -1,0 +1,91 @@
+# 架构总览
+
+本页从整体视角介绍社团管理系统「由哪些部分组成、一次访问会经历什么、各功能模块如何分工」。想动手把项目跑起来请看[快速开始](Getting-Started)与[开发指南](Development)；服务器侧的部署细节见[部署与运维](Operations)。
+
+## 系统结构
+
+- **单体 Django 应用**：同一进程对外提供 REST API（Django REST Framework）、Django Admin 管理后台、WebSocket 实时推送（Django Channels），并**直接托管 React 构建产物**——没有独立的前端服务。
+- **生产形态**：Nginx（唯一对外入口）+ Gunicorn（ASGI / UvicornWorker，**固定单 worker**）+ SQLite 单文件数据库（开发与生产同款）。
+- **不依赖 Redis**：实时推送使用进程内内存通道层（InMemory Channel Layer），所以实时连接只在本进程内有效，worker 固定为 1——未引入 Redis 之前不要调大（原因见 [ADR-0015](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）。
+- **两条 WebSocket**：
+  - `/ws/messaging/` —— 须登录；推送评论 / 私信 / 通知（只做「去刷新」提示，数据仍走 HTTP）。
+  - `/ws/exam-board/` —— 公开可连；教室看板的课表与题目误刊广播。
+
+## 请求生命周期
+
+一次访问的完整路径如下（HTTP 与 WebSocket 共用同一个 ASGI 进程）：
+
+```
+浏览器
+  │  HTTP / WebSocket
+  ▼
+Nginx（对外唯一入口；/static/ 与 /media/ 静态文件由它直接对外）
+  │  unix socket（Gunicorn 只监听本机套接字，不直接暴露端口）
+  ▼
+Gunicorn（ASGI / UvicornWorker × 1）
+  ▼
+Django（config.asgi:application）
+  ├─ HTTP：中间件链 → URLconf → 视图（DRF ViewSet / 函数视图）→ JSON 响应
+  ├─ WebSocket：AuthMiddlewareStack → consumer（messaging / exam_board）
+  └─ 其余路径：回落 index.html，由前端 HashRouter 接管路由
+```
+
+要点：
+
+- **中间件链**（顺序即行为）：维护拦截（旗标文件；开启时全站 503，且不触达数据库与会话）→ Django 标准件（安全 / 会话 / CSRF / 认证等）→ 单会话（新登录挤掉旧会话）→ 登录保护与限流 → TUS 大文件上传的请求头解析。
+- **HTTP 是事实源**：页面数据一律通过 HTTP 读写；WebSocket 只负责「有新消息，去刷新」的提示，断线不影响任何功能。
+- **前端 hash 路由**：站内地址形如 `/#/news`、`/#/reviews`；Django 对未匹配后端前缀的路径统一返回前端入口页，无需任何重写规则。
+- **维护模式**：更新与排障时用旗标把全站切入「维护中」（全站 503，且不触达数据库），更新结束自动撤下。
+
+## 模块地图（12 个 Django 应用）
+
+| 应用 | 负责什么 |
+|---|---|
+| `accounts` | 账号、登录与会话、身份验证、资料与头像 |
+| `activities` | 活动（众议 / 征集 / 展示 / 调研）与问卷 |
+| `about` | 关于页与站点静态区块内容 |
+| `attachments` | 全站统一附件与上传（大文件走 TUS 断点续传） |
+| `common` | 站点策略、维护模式等公共设施 |
+| `exam_board` | 考试看板（批次 / 科目、题目误刊） |
+| `messaging` | 评论、私信、通知、横幅公告、禁言 |
+| `news` | 社团新闻 |
+| `recruitment` | 招生与加入（招生公告、自我介绍问卷） |
+| `reviews` | 统一审核系统：发布审核 / 意见反馈 / 举报案 |
+| `tasks` | 任务与标签，状态机流转 |
+| `tutorials` | 教程文章（视频 / 文档） |
+
+各模块接口的字段级说明见仓库 `docs/api/` 目录，本页只做全景概述。
+
+## 前端摘要
+
+- **技术栈**：React 19 + TypeScript + Webpack 5；打包产物 `frontend/dist/` 由 Django 直接渲染与收集。
+- **形态**：HashRouter 单页应用（SPA），全部路由集中在 `App.tsx` 声明、页面级懒加载；页面文件一律 `*Page.tsx`。
+- **页面约定**：绝大多数页面套全站外壳 `AppShell`（顶栏 + 用户菜单 + 页脚）；详情页用等价外壳 `PageChrome`（在后台 iframe 嵌入场景自动简化）；任务表单、考试看板、移动版等自持独立布局。
+- **数据访问**：组件不直接 `fetch`，一律经 `api/` 模块；错误按类型化结果（会话被挤、限流、权限不足……）统一处理。
+- **移动版**：一套独立的移动布局站点（`/#/m` 系列，含首页 / 新闻 / 活动 /「我的」）；手机浏览器打开站点根路径会自动跳转到手机版。
+- **富文本与问卷**：内容编辑用 Tiptap（服务端做安全清洗），问卷基于 SurveyJS（编辑、填写、统计一套体系）。
+
+前端的完整结构（目录、路由清单、组件分组、样式体系）见仓库[前端架构文档](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/architecture/frontend.md)。
+
+## 权限与可见性
+
+全站访问控制以 **Django 权限 + `has_perm` 为唯一判定轴**——不检查分组名，分组只是权限的打包容器；超级管理员是唯一的应用级逃生舱。门禁呈四级谱系：**公开 → 登录 → 已验证 → 具体权限**；「已验证」是身份态（人工审批 / 邮箱 / 认证码等任一通道通过即算数），它本身不授予具体能力，只放开标注「已验证」的功能（如任务认领、活动参与）。读取默认走「身份 + 可见性过滤」，敏感读才使用专门权限；写入 = 权限与所有权的组合。前端只消费服务端算好的 `can_*` 能力布尔来显隐按钮——那是 UI 预判，不是安全边界，真正的校验永远在后端。特别的，**审核是一条正交轴**：它只门控「公开展示」，不改变对象自身的业务状态与生命周期。
+
+深入阅读：
+
+- 仓库文档：[访问控制](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/access-control.md) · [身份验证](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/verification.md) · [审核系统](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/moderation.md)
+- Wiki 页面：[管理指南](Guide-Admins)（权限怎么分配与使用）· [成员指南](Guide-Members)（验证与可见范围）
+
+## 横切机制速览
+
+- **站点策略**：注册 / 私信 / 评论 / 内容审核 / 限流 / 上传上限 / 自动更新等开关集中管理，改动即时生效；前端读取公开投影并据此收敛入口显隐。
+- **单会话与登录保护**：同一账号同一时间只有一个活跃会话；新登录会挤掉旧会话，短时间内异地再登录会先进入保护期。
+- **附件与私有媒体**：全站文件统一走附件模型；身份证明等审计材料存放在非公开位置，只能经鉴权接口读取。
+- **自动更新**：与主进程同生命周期的更新守护进程按 Release 自动升级；应用前自动备份数据库，失败自动回滚（见[部署与运维](Operations)）。
+
+## 延伸阅读
+
+- 仓库架构文档：[架构总览（详版）](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/architecture/overview.md) · [前端架构](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/architecture/frontend.md)
+- [API 总览与全局约定](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/api/README.md)（认证 / CSRF / 分页 / 错误格式）
+- [ADR-0015：Channels 无 Redis](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)（单 worker 与内存通道层的由来）
+- 同 Wiki：[开发指南](Development) · [部署与运维](Operations) · [常见问题](FAQ)
