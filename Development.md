@@ -15,13 +15,15 @@
 
 - 需求与缺陷以 GitHub Issue 管理，使用 `gh` CLI 操作；议题使用五个标准标签：`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`。
 - 流程：切分支开发 → 推送并开 PR（任意 PR 都会触发 CI）→ 评审通过、CI 全绿后合入 `main`。PR 描述里写清动机、改动范围与自测方式。
-- CI 三个 job（配置见 [ci.yml](https://github.com/nanhui-no1-media/club-management-website/blob/main/.github/workflows/ci.yml)）：
+- CI 四个必跑 job 加一个发布 job（配置见 [ci.yml](https://github.com/nanhui-no1-media/club-management-website/blob/main/.github/workflows/ci.yml)）：
 
 | Job | 触发 | 做什么 |
 |---|---|---|
 | `backend` | 任意 PR / push 到 `main` | `uv sync --frozen` → `uv run python manage.py test` |
 | `frontend` | 同上 | Node 22 → `npm ci && npm run build` → 断言 SurveyJS 产物存在 |
-| `release` | **仅** push 到 `main` 且前两个 job 通过 | 打包 `club-<sha>.tar.gz` + `.sha256`，连同 `install.sh` 创建 GitHub Release（附 changelog） |
+| `frontend-test` | 同上 | Node 22 → `npm ci` → `npm test`（Vitest 单元 / 组件测试） |
+| `e2e` | 同上 | 复用 `frontend` 构建产物 → 安装 chromium → `npx playwright test`（自动起独立库与服务） |
+| `release` | **仅** push 到 `main` 且前四个 job 通过 | 打包 `club-<sha>.tar.gz` + `.sha256`，连同 `install.sh` 创建 GitHub Release（附 changelog） |
 
 CI 没有独立的 `migrate` 步骤：迁移的完整性由测试套件在测试库上自动应用验证。
 
@@ -30,6 +32,8 @@ CI 没有独立的 `migrate` 步骤：迁移的完整性由测试套件在测试
 ```bash
 uv sync --frozen && uv run python manage.py test             # backend job
 cd frontend && npm ci && npm run build                       # frontend job
+cd frontend && npm test                                      # frontend-test job
+cd frontend && npx playwright test                           # e2e job（自动起独立库与服务；首次需装浏览器）
 ```
 
 `release` job 产出的包就是生产自动更新所消费的发行物（机制见[部署与运维](Operations)）。
@@ -39,7 +43,7 @@ cd frontend && npm ci && npm run build                       # frontend job
 - 提交前跑**全量测试**并保证全绿：`uv run python manage.py test`；开发中可按 app / 模块单跑（如 `uv run python manage.py test accounts`）。`manage.py check` 可做项目配置自检。
 - **改动模型必须随代码提交迁移文件**：用 `makemigrations` 生成并入库提交。测试库靠迁移搭建——迁移缺失或损坏会让 `backend` job 直接失败。
 - 测试环境有两项提速设置（密码哈希切 MD5、邮件走内存后端），仅在测试运行时生效，不影响生产。
-- 前端目前没有单元测试 / E2E 框架：自动关口是构建断言脚本与 TypeScript 编译；页面质量依赖人工验收，涉及 UI 的 PR 请在描述中附验证路径。
+- 前端测试：`cd frontend && npm test`（Vitest 单元 / 组件测试）；浏览器 E2E `cd frontend && npx playwright test`（Playwright，chromium；自动起独立库与服务，首次需 `npx playwright install chromium --with-deps`）。涉及 UI 的 PR 仍建议在描述中附验证路径或预览图。
 
 ## 前端构建注意
 
@@ -72,6 +76,7 @@ cd frontend && npm ci && npm run build                       # frontend job
 - [ ] 模型改动带有迁移文件
 - [ ] 接口 / 配置 / 行为变更已同步文档
 - [ ] 前端改动 `npm run build` 通过
+- [ ] 前端改动 `npm test` 全绿（浏览器流程改动建议再跑 `npx playwright test`）
 - [ ] 未把 `uv.lock` 等无关噪音混进改动
 
 ## 相关

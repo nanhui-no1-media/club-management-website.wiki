@@ -72,6 +72,8 @@ npm run dev
 | `uv run python manage.py createsuperuser` | 创建超级管理员 |
 | `cd frontend && npm run dev` | 启动前端开发服务器（:3000） |
 | `cd frontend && npm run build` | 生产构建 |
+| `cd frontend && npm test` | 前端单元 / 组件测试（Vitest） |
+| `cd frontend && npx playwright test` | 浏览器 E2E（Playwright；见[开发指南](Development)） |
 
 ## 生产构建
 
