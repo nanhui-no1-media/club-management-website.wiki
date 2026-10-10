@@ -21,6 +21,6 @@
 
 ## 相关链接
 
-- 代码仓库：<https://github.com/nanhui-no1-media/club-management-website>
-- 仓库内的详细文档：[docs/](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/README.md)
+- 代码仓库：<https://github.com/nhyzcms/club-management-website>
+- 仓库内的详细文档：[docs/](https://github.com/nhyzcms/club-management-website/blob/main/docs/README.md)
 - 问题与建议：仓库 Issues，或站点内的「意见反馈」

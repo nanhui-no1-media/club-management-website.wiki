@@ -142,7 +142,7 @@
 
 ## 八、相关文档
 
-- 后台管理手册：[docs/operations/admin-guide.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/operations/admin-guide.md)
-- 审核系统指南：[docs/guides/moderation.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/moderation.md)
-- 身份验证与认证码：[docs/guides/verification.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/verification.md) · [ADR-0020](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/adr/0020-authcode-verification-channel.md)
-- 配置参考与站点策略字段：[docs/configuration.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/configuration.md) · [docs/api/common.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/api/common.md)
+- 后台管理手册：[docs/operations/admin-guide.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/admin-guide.md)
+- 审核系统指南：[docs/guides/moderation.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md)
+- 身份验证与认证码：[docs/guides/verification.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/verification.md) · [ADR-0020](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0020-authcode-verification-channel.md)
+- 配置参考与站点策略字段：[docs/configuration.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md) · [docs/api/common.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/api/common.md)

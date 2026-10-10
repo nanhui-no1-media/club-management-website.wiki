@@ -60,7 +60,7 @@
 
 两条路都行：到代码仓库的 Issues 页提 Issue（适合问题追踪与功能建议）；或用站内的「意见反馈」（匿名可提交；署名反馈可以附图片 / 视频作证据，处理完了会收到通知）。
 
-下一步：[代码仓库](https://github.com/nanhui-no1-media/club-management-website) · [成员指南](Guide-Members)。
+下一步：[代码仓库](https://github.com/nhyzcms/club-management-website) · [成员指南](Guide-Members)。
 
 ## 手机版从哪里进？
 
@@ -70,6 +70,6 @@
 
 ## 延伸阅读
 
-- 仓库内指南：[访问控制](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/access-control.md) · [身份验证](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/verification.md) · [审核系统](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/moderation.md) · [问卷系统](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/surveys.md)
-- 运维相关：[部署与运维（仓库版）](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/operations/deployment.md) · [后台管理手册](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/operations/admin-guide.md)
+- 仓库内指南：[访问控制](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md) · [身份验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md) · [问卷系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/surveys.md)
+- 运维相关：[部署与运维（仓库版）](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md) · [后台管理手册](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/admin-guide.md)
 - 同 Wiki：[架构总览](Architecture) · [部署与运维](Operations) · [管理指南](Guide-Admins)

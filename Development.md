@@ -15,7 +15,7 @@
 
 - 需求与缺陷以 GitHub Issue 管理，使用 `gh` CLI 操作；议题使用五个标准标签：`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`。
 - 流程：切分支开发 → 推送并开 PR（任意 PR 都会触发 CI）→ 评审通过、CI 全绿后合入 `main`。PR 描述里写清动机、改动范围与自测方式。
-- CI 四个必跑 job 加一个发布 job（配置见 [ci.yml](https://github.com/nanhui-no1-media/club-management-website/blob/main/.github/workflows/ci.yml)）：
+- CI 四个必跑 job 加一个发布 job（配置见 [ci.yml](https://github.com/nhyzcms/club-management-website/blob/main/.github/workflows/ci.yml)）：
 
 | Job | 触发 | 做什么 |
 |---|---|---|
@@ -56,7 +56,7 @@ cd frontend && npx playwright test                           # e2e job（自动�
 
 ## 权限词汇约定
 
-访问控制一律「定义权限、用 `has_perm` 判定」，绝不检查组名；应用侧的流程动作使用**命名工作流权限**（`manage_*`、`reviews.moderate` 等 `Meta.permissions`，前端只消费服务端派生的 `can_*` 布尔）；Django 默认 CRUD 权限（`view` / `add` / `change` / `delete`）保留给后台类操作与敏感读，不重造 `create_news` 这类重复权限。完整原则见仓库[访问控制指南](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/access-control.md)，决策背景见 [ADR-0005](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/adr/0005-access-control-principle.md)。
+访问控制一律「定义权限、用 `has_perm` 判定」，绝不检查组名；应用侧的流程动作使用**命名工作流权限**（`manage_*`、`reviews.moderate` 等 `Meta.permissions`，前端只消费服务端派生的 `can_*` 布尔）；Django 默认 CRUD 权限（`view` / `add` / `change` / `delete`）保留给后台类操作与敏感读，不重造 `create_news` 这类重复权限。完整原则见仓库[访问控制指南](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md)，决策背景见 [ADR-0005](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0005-access-control-principle.md)。
 
 ## 文档同步原则
 
@@ -68,7 +68,7 @@ cd frontend && npx playwright test                           # e2e job（自动�
 
 ## 代码风格
 
-代码风格与协作约定参见仓库根 [CLAUDE.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/CLAUDE.md)（命令速查 + 访问控制原则）；前端开发惯例另见[前端架构文档](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/architecture/frontend.md)。
+代码风格与协作约定参见仓库根 [CLAUDE.md](https://github.com/nhyzcms/club-management-website/blob/main/CLAUDE.md)（命令速查 + 访问控制原则）；前端开发惯例另见[前端架构文档](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/frontend.md)。
 
 ## 提交前自查
 

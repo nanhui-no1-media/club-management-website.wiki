@@ -6,7 +6,7 @@
 
 - **单体 Django 应用**：同一进程对外提供 REST API（Django REST Framework）、Django Admin 管理后台、WebSocket 实时推送（Django Channels），并**直接托管 React 构建产物**——没有独立的前端服务。
 - **生产形态**：Nginx（唯一对外入口）+ Gunicorn（ASGI / UvicornWorker，**固定单 worker**）+ SQLite 单文件数据库（开发与生产同款）。
-- **不依赖 Redis**：实时推送使用进程内内存通道层（InMemory Channel Layer），所以实时连接只在本进程内有效，worker 固定为 1——未引入 Redis 之前不要调大（原因见 [ADR-0015](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）。
+- **不依赖 Redis**：实时推送使用进程内内存通道层（InMemory Channel Layer），所以实时连接只在本进程内有效，worker 固定为 1——未引入 Redis 之前不要调大（原因见 [ADR-0015](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）。
 - **两条 WebSocket**：
   - `/ws/messaging/` —— 须登录；推送评论 / 私信 / 通知（只做「去刷新」提示，数据仍走 HTTP）。
   - `/ws/exam-board/` —— 公开可连；教室看板的课表与题目误刊广播。
@@ -65,7 +65,7 @@ Django（config.asgi:application）
 - **移动版**：一套独立的移动布局站点（`/#/m` 系列，含首页 / 新闻 / 活动 /「我的」）；手机浏览器打开站点根路径会自动跳转到手机版。
 - **富文本与问卷**：内容编辑用 Tiptap（服务端做安全清洗），问卷基于 SurveyJS（编辑、填写、统计一套体系）。
 
-前端的完整结构（目录、路由清单、组件分组、样式体系）见仓库[前端架构文档](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/architecture/frontend.md)。
+前端的完整结构（目录、路由清单、组件分组、样式体系）见仓库[前端架构文档](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/frontend.md)。
 
 ## 权限与可见性
 
@@ -73,7 +73,7 @@ Django（config.asgi:application）
 
 深入阅读：
 
-- 仓库文档：[访问控制](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/access-control.md) · [身份验证](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/verification.md) · [审核系统](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/moderation.md)
+- 仓库文档：[访问控制](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md) · [身份验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md)
 - Wiki 页面：[管理指南](Guide-Admins)（权限怎么分配与使用）· [成员指南](Guide-Members)（验证与可见范围）
 
 ## 横切机制速览
@@ -85,7 +85,7 @@ Django（config.asgi:application）
 
 ## 延伸阅读
 
-- 仓库架构文档：[架构总览（详版）](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/architecture/overview.md) · [前端架构](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/architecture/frontend.md)
-- [API 总览与全局约定](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/api/README.md)（认证 / CSRF / 分页 / 错误格式）
-- [ADR-0015：Channels 无 Redis](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)（单 worker 与内存通道层的由来）
+- 仓库架构文档：[架构总览（详版）](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/overview.md) · [前端架构](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/frontend.md)
+- [API 总览与全局约定](https://github.com/nhyzcms/club-management-website/blob/main/docs/api/README.md)（认证 / CSRF / 分页 / 错误格式）
+- [ADR-0015：Channels 无 Redis](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)（单 worker 与内存通道层的由来）
 - 同 Wiki：[开发指南](Development) · [部署与运维](Operations) · [常见问题](FAQ)

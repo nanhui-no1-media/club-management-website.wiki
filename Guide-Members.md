@@ -35,7 +35,7 @@
 4. 认证码：输入收到的码即可完成验证；每账号至多兑换一次，已通过任意通道后再兑换会被拒绝（且不消耗码）。
 5. 密码重置邮件只发往已验证邮箱；没有绑定邮箱时，请联系信息组走人工处理。
 
-仓库详细文档：[docs/guides/verification.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/guides/verification.md)
+仓库详细文档：[docs/guides/verification.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/verification.md)
 
 ## 二、登录与会话
 

@@ -12,4 +12,4 @@
 
 ---
 
-[代码仓库](https://github.com/nanhui-no1-media/club-management-website)
+[代码仓库](https://github.com/nhyzcms/club-management-website)

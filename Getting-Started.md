@@ -90,10 +90,10 @@ npm run build
 
 仓库 `docs/` 目录里有完整文档，建议按顺序：
 
-1. [docs/getting-started.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/getting-started.md) —— 本页的详细版
-2. [docs/architecture/overview.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/architecture/overview.md) —— 架构与模块地图
-3. [docs/api/README.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/api/README.md) —— API 总览与各模块接口
-4. [docs/operations/deployment.md](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/operations/deployment.md) —— 部署与运维
+1. [docs/getting-started.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/getting-started.md) —— 本页的详细版
+2. [docs/architecture/overview.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/overview.md) —— 架构与模块地图
+3. [docs/api/README.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/api/README.md) —— API 总览与各模块接口
+4. [docs/operations/deployment.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md) —— 部署与运维
 
 Wiki 上继续：
 

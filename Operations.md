@@ -1,6 +1,6 @@
 # 部署与运维
 
-本页面向负责服务器部署与日常运维的同学，概括生产环境如何运行、如何安装与更新、如何备份与排障。逐项细节以仓库内文档为准：[部署与运维指南](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/operations/deployment.md) · [配置参考](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/configuration.md)。
+本页面向负责服务器部署与日常运维的同学，概括生产环境如何运行、如何安装与更新、如何备份与排障。逐项细节以仓库内文档为准：[部署与运维指南](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md) · [配置参考](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md)。
 
 ## 运行架构
 
@@ -33,7 +33,7 @@ Nginx
 **独立安装**（机器上还没有源码；发布包内已含前端产物，不需要 Node）：
 
 ```bash
-curl -fsSL https://github.com/nanhui-no1-media/club-management-website/releases/latest/download/install.sh | sudo bash -s -- -y
+curl -fsSL https://github.com/nhyzcms/club-management-website/releases/latest/download/install.sh | sudo bash -s -- -y
 ```
 
 管道安装必须带 `-y`（否则交互读取会吞掉脚本自身的输入）。也可以先下载脚本再运行；指定历史版本用 `--from-release club-<sha>`。
@@ -81,7 +81,7 @@ sudo ./scripts/install.sh
 | `UPDATE_GITHUB_TOKEN` | 读 Release 用的 GitHub PAT | 自动更新必填 |
 | `UPDATE_GITHUB_REPO` | 更新来源仓库 `owner/repo` | 默认即本项目仓库 |
 
-逐项默认值、派生逻辑与代码读取的额外变量见[配置参考](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/configuration.md)。
+逐项默认值、派生逻辑与代码读取的额外变量见[配置参考](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md)。
 
 ## 自动更新机制
 
@@ -164,11 +164,11 @@ uv run python manage.py maintenance off
 - **WebSocket 连不上 / 约一分钟断一次**：检查 Nginx 是否带 `proxy_http_version 1.1` 与 `Upgrade` / `Connection` 头（80 与 443 两个 server 块都要）、空闲超时是否设为长值（如 7 天）；确认启动脚本是 `UvicornWorker`、单 worker、`config.asgi:application` 写法。页面功能不受影响：评论、私信、通知走 HTTP，只是不实时推送。
 - **全站一直 503（维护页不撤）**：用 `manage.py maintenance status` 查看原因；`reason=update` 表示有更新卡住，查看日志后可用 `--apply-now` 或 `--rollback` 收尾。
 
-更多故障场景（自动更新不生效等）与完整命令清单见[仓库部署文档](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/operations/deployment.md)。
+更多故障场景（自动更新不生效等）与完整命令清单见[仓库部署文档](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md)。
 
 ## 相关
 
 - [快速开始](Getting-Started) —— 本地开发环境搭建
 - [架构总览](Architecture) —— 系统结构与请求链路
 - [常见问题](FAQ) —— 使用侧问题速查
-- 仓库文档：[部署与运维指南](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/operations/deployment.md) · [配置参考](https://github.com/nanhui-no1-media/club-management-website/blob/main/docs/configuration.md) · [安装脚本](https://github.com/nanhui-no1-media/club-management-website/blob/main/scripts/install.sh)
+- 仓库文档：[部署与运维指南](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md) · [配置参考](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md) · [安装脚本](https://github.com/nhyzcms/club-management-website/blob/main/scripts/install.sh)
