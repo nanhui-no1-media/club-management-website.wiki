@@ -5,8 +5,8 @@
 ## 系统结构
 
 - **单体 Django 应用**：同一进程对外提供 REST API（Django REST Framework）、Django Admin 管理后台、WebSocket 实时推送（Django Channels），并**直接托管 React 构建产物**——没有独立的前端服务。
-- **生产形态**：Nginx（唯一对外入口）+ Gunicorn（ASGI / UvicornWorker，**固定单 worker**）+ SQLite 单文件数据库（开发与生产同款）。
-- **不依赖 Redis**：实时推送使用进程内内存通道层（InMemory Channel Layer），所以实时连接只在本进程内有效，worker 固定为 1——未引入 Redis 之前不要调大（原因见 [ADR-0015](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）。
+- **生产形态**：Nginx（唯一对外入口）+ Gunicorn（ASGI / UvicornWorker）+ systemd；缺省单 worker + SQLite（开发与生产同款），可选 PostgreSQL + Redis 频道层并提高 worker 数（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0021-postgresql-redis-and-multiworker.md)）。
+- **Redis 依赖是可选的**：不配 Redis 时实时推送使用进程内内存通道层（InMemory Channel Layer），实时连接只在本进程内有效、worker 保持 1（[ADR-0015](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）；配置 Redis 频道层后可多 worker（SQLite 怕多写者，建议同时切换 PostgreSQL）。
 - **两条 WebSocket**：
   - `/ws/messaging/` —— 须登录；推送评论 / 私信 / 通知（只做「去刷新」提示，数据仍走 HTTP）。
   - `/ws/exam-board/` —— 公开可连；教室看板的课表与题目误刊广播。
@@ -32,12 +32,12 @@ Django（config.asgi:application）
 
 要点：
 
-- **中间件链**（顺序即行为）：维护拦截（旗标文件；开启时全站 503，且不触达数据库与会话）→ Django 标准件（安全 / 会话 / CSRF / 认证等）→ 单会话（新登录挤掉旧会话）→ 登录保护与限流 → TUS 大文件上传的请求头解析。
+- **中间件链**（顺序即行为）：维护拦截（旗标文件；开启时全站 503，且不触达数据库与会话）→ Django 标准件（安全 / 会话 / CSRF / 认证等）→ 身份有效期惰性执行（响应后，按会话节流）→ 单会话（新登录挤掉旧会话）→ 登录保护与限流 → TUS 大文件上传的请求头解析。
 - **HTTP 是事实源**：页面数据一律通过 HTTP 读写；WebSocket 只负责「有新消息，去刷新」的提示，断线不影响任何功能。
 - **前端 hash 路由**：站内地址形如 `/#/news`、`/#/reviews`；Django 对未匹配后端前缀的路径统一返回前端入口页，无需任何重写规则。
 - **维护模式**：更新与排障时用旗标把全站切入「维护中」（全站 503，且不触达数据库），更新结束自动撤下。
 
-## 模块地图（12 个 Django 应用）
+## 模块地图（13 个 Django 应用）
 
 | 应用 | 负责什么 |
 |---|---|
@@ -49,6 +49,7 @@ Django（config.asgi:application）
 | `exam_board` | 考试看板（批次 / 科目、题目误刊） |
 | `messaging` | 评论、私信、通知、横幅公告、禁言 |
 | `news` | 社团新闻 |
+| `panorama` | 校园全景图库（DJI 导入、瓦片切片、多级浏览） |
 | `recruitment` | 招生与加入（招生公告、自我介绍问卷） |
 | `reviews` | 统一审核系统：发布审核 / 意见反馈 / 举报案 |
 | `tasks` | 任务与标签，状态机流转 |
@@ -64,6 +65,7 @@ Django（config.asgi:application）
 - **数据访问**：组件不直接 `fetch`，一律经 `api/` 模块；错误按类型化结果（会话被挤、限流、权限不足……）统一处理。
 - **移动版**：一套独立的移动布局站点（`/#/m` 系列，含首页 / 新闻 / 活动 /「我的」）；手机浏览器打开站点根路径会自动跳转到手机版。
 - **富文本与问卷**：内容编辑用 Tiptap（服务端做安全清洗），问卷基于 SurveyJS（编辑、填写、统计一套体系）。
+- **主题**：支持浅色 / 深色 / 跟随系统三态切换（顶栏切换、偏好按设备保存），切换即时生效；后台管理界面同步跟随。
 
 前端的完整结构（目录、路由清单、组件分组、样式体系）见仓库[前端架构文档](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/frontend.md)。
 
@@ -79,6 +81,7 @@ Django（config.asgi:application）
 ## 横切机制速览
 
 - **站点策略**：注册 / 私信 / 评论 / 内容审核 / 限流 / 上传上限 / 自动更新等开关集中管理，改动即时生效；前端读取公开投影并据此收敛入口显隐。
+- **身份有效期**：验证不是一劳永逸——认证带有效期（默认 365 天，到期需重新认证）、管理员身份带有效期（默认 730 天，到期自动撤销）、注册后未验证有宽限（默认 60 天，超期自动停用）；由登录与请求时的惰性检查执行，另可用命令定时兜底。
 - **单会话与登录保护**：同一账号同一时间只有一个活跃会话；新登录会挤掉旧会话，短时间内异地再登录会先进入保护期。
 - **附件与私有媒体**：全站文件统一走附件模型；身份证明等审计材料存放在非公开位置，只能经鉴权接口读取。
 - **自动更新**：与主进程同生命周期的更新守护进程按 Release 自动升级；应用前自动备份数据库，失败自动回滚（见[部署与运维](Operations)）。
@@ -88,4 +91,6 @@ Django（config.asgi:application）
 - 仓库架构文档：[架构总览（详版）](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/overview.md) · [前端架构](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/frontend.md)
 - [API 总览与全局约定](https://github.com/nhyzcms/club-management-website/blob/main/docs/api/README.md)（认证 / CSRF / 分页 / 错误格式）
 - [ADR-0015：Channels 无 Redis](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)（单 worker 与内存通道层的由来）
+- [ADR-0021：PostgreSQL / Redis / 多 worker](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0021-postgresql-redis-and-multiworker.md)（多 worker 的引入条件）
+- [ADR-0022：校园全景图库](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0022-campus-panorama-library.md)（瓦片方案与静态渲染器）
 - 同 Wiki：[开发指南](Development) · [部署与运维](Operations) · [常见问题](FAQ)

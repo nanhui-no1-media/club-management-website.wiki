@@ -4,7 +4,7 @@
 
 ## 运行架构
 
-生产环境是 **Nginx + Gunicorn（ASGI / `UvicornWorker`）+ systemd**，数据库为 SQLite 单文件；前端（React）的构建产物由 Django 直接托管，没有独立的前端服务。
+生产环境是 **Nginx + Gunicorn（ASGI / `UvicornWorker`）+ systemd**；数据库缺省为 SQLite 单文件，可切换 PostgreSQL；前端（React）的构建产物由 Django 直接托管，没有独立的前端服务。
 
 ```text
 浏览器
@@ -21,7 +21,7 @@ Nginx
 关键点：
 
 - Gunicorn 只监听安装目录下的 unix socket（`run/gunicorn.sock`），对外只有 Nginx 的 80 / 443；不需要开放其他端口。
-- **worker 固定为 1**：内存通道层（`InMemoryChannelLayer`）不能跨进程扇出，SQLite 也怕多写者。在引入 Redis 之前不要调大 worker 数。
+- **缺省单 worker**：不配 Redis 时内存通道层（`InMemoryChannelLayer`）不能跨进程扇出——保持 1 个 worker（[ADR-0015](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）；配置 `REDIS_URL` 后可提高 `GUNICORN_WORKERS`（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0021-postgresql-redis-and-multiworker.md)；SQLite 怕多写者，多 worker 建议同时切 PostgreSQL）。
 - WebSocket 两条：`/ws/messaging/`（须登录，推私信 / 通知）与 `/ws/exam-board/`（匿名可连的教室看板广播）。
 - **更新守护进程与 web 同 cgroup、同生命周期**：启动脚本以兄弟进程方式拉起 `scripts/updater.py`；停服务时 systemd 清理整个 cgroup，因此没有单独的更新 service unit。
 - Nginx 两段协议：浏览器 → Nginx 用 HTTP/1.1（有 TLS 后可开 HTTP/2）；Nginx → Gunicorn **一律 HTTP/1.1**，必须透传 `Upgrade` / `Connection` 头；整站一个 `location /` 反代到 unix socket 即可，不要按路径拆成两套上游协议。
@@ -119,7 +119,7 @@ set -a; . ./.env; set +a
 
 | 内容 | 说明 |
 |---|---|
-| `db.sqlite3` | 全部业务数据 |
+| `db.sqlite3`（或 PostgreSQL） | 全部业务数据（PostgreSQL 用 `pg_dump` 备份） |
 | `media/` | 用户上传的公开媒体（头像、封面、活动图片、附件等） |
 | `private_media/` | 身份证明等私有媒体，**不在** `media/` 内，需单独备份 |
 | `backups/` | 发行包缓存（回滚依据）与更新器自动生成的数据库快照 |
@@ -155,12 +155,19 @@ uv run python manage.py maintenance status
 uv run python manage.py maintenance off
 ```
 
+身份有效期兜底（撤销过期管理员、停用超期未认证账号；登录 / 请求时的惰性检查只覆盖活跃账号，建议配 cron / systemd timer 定期执行）：
+
+```bash
+uv run python manage.py enforce_validity            # 执行一次
+uv run python manage.py enforce_validity --dry-run  # 只统计，不改动
+```
+
 ## 常见排障
 
 - **访问 502 Bad Gateway**：常见原因是 Gunicorn 未启动 / 崩溃、socket 文件缺失或权限不对、SELinux 未打标签。依次看 `systemctl status club`、`journalctl -u club`、`run/` 目录与 Nginx 日志。注意 Nginx 的 502 错误页指向维护页，浏览器看到的未必是默认错误页——先以日志定因。
 - **403 / 429 等语义**：`403 registration_closed` / `verification_closed` 表示站点策略关闭了对应开关；`429 login_throttled` 表示登录失败次数超限（响应带 `Retry-After`）；`409 login_protection` 表示账号已有未满 10 分钟的活跃会话；`401 session_superseded` 表示同账号在别处登录被挤下线。CSRF 失效检查 Cookie 与 `X-Forwarded-Proto`；Host 被拒检查 `ALLOWED_HOSTS`。
 - **静态文件 / 图片 404**：重跑 `collectstatic --noinput`；核对静态根、媒体根与 Nginx 的 `/static/`、`/media/` 别名一致；首页渲染失败时确认前端产物存在（`frontend/dist/index.html`）。
-- **`database is locked`**：确认生产是单 worker 契约（不要调大）；不要绕过维护旗标手工迁移——更新流程先拦访问再迁移正是为了避免并发写；避免热点写操作同时发生。
+- **`database is locked`**：SQLite 部署保持单 worker（不要直接调大；需要多 worker 先切 PostgreSQL + Redis）；不要绕过维护旗标手工迁移——更新流程先拦访问再迁移正是为了避免并发写；避免热点写操作同时发生。
 - **WebSocket 连不上 / 约一分钟断一次**：检查 Nginx 是否带 `proxy_http_version 1.1` 与 `Upgrade` / `Connection` 头（80 与 443 两个 server 块都要）、空闲超时是否设为长值（如 7 天）；确认启动脚本是 `UvicornWorker`、单 worker、`config.asgi:application` 写法。页面功能不受影响：评论、私信、通知走 HTTP，只是不实时推送。
 - **全站一直 503（维护页不撤）**：用 `manage.py maintenance status` 查看原因；`reason=update` 表示有更新卡住，查看日志后可用 `--apply-now` 或 `--rollback` 收尾。
 
