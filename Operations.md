@@ -66,7 +66,7 @@ sudo ./scripts/install.sh
 
 配置分三层：**`.env`（进程环境变量）** 管密钥与基础设施，改完需重启；**Django settings** 管代码内默认；**站点策略**（Django Admin 编辑，存数据库）管运营旋钮，改完即时生效。`.env` 不入库，生产需 `chmod 600`。
 
-`.env` 全部十项简述：
+`.env` 常用项简述：
 
 | 变量 | 用途 | 生产要点 |
 |---|---|---|
@@ -76,6 +76,7 @@ sudo ./scripts/install.sh
 | `FRONTEND_URL` | 邮件链接的站点来源 | 建议填正式域名 |
 | `EMAIL_HOST_USER` | 163 邮箱账号 | 按需；不配则邮件打印到终端（console 后端） |
 | `EMAIL_HOST_PASSWORD` | 邮箱的 **SMTP 授权码**（不是登录密码） | 配了账号就必填 |
+| `NOTIFICATIONS_DELIVERY_ASYNC` | 通知外发投递模式 | 默认异步（不阻塞请求、失败自动重试）；设 `0` 回退同步投递 |
 | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 站点公钥 | 按需；与 secret 两项都填才启用 |
 | `TURNSTILE_SECRET_KEY` | Turnstile 服务端密钥（保密） | 按需 |
 | `UPDATE_GITHUB_TOKEN` | 读 Release 用的 GitHub PAT | 自动更新必填 |
@@ -160,6 +161,13 @@ uv run python manage.py maintenance off
 ```bash
 uv run python manage.py enforce_validity            # 执行一次
 uv run python manage.py enforce_validity --dry-run  # 只统计，不改动
+```
+
+通知外发（邮件）为默认**异步**投递（失败自动退避重试、重启不丢）；补投 / 排障入口：
+
+```bash
+uv run python manage.py flush_notifications              # 排空内存队列 + 补投到期的待投递行
+uv run python manage.py flush_notifications --limit 500  # 限量（默认 200）
 ```
 
 ## 常见排障
