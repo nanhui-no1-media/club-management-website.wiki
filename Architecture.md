@@ -49,7 +49,7 @@ Django（config.asgi:application）
 | `exam_board` | 考试看板（批次 / 科目、题目误刊） |
 | `messaging` | 评论、私信、通知、横幅公告、禁言 |
 | `news` | 社团新闻 |
-| `panorama` | 校园全景图库（DJI 导入、瓦片切片、多级浏览） |
+| `panorama` | 校园全景图库（DJI 导入、分层切片、多级浏览） |
 | `recruitment` | 招生与加入（招生公告、自我介绍问卷） |
 | `reviews` | 统一审核系统：发布审核 / 意见反馈 / 举报案 |
 | `tasks` | 任务与标签，状态机流转 |
@@ -93,5 +93,5 @@ Django（config.asgi:application）
 - [API 总览与全局约定](https://github.com/nhyzcms/club-management-website/blob/main/docs/api/README.md)（认证 / CSRF / 分页 / 错误格式）
 - [ADR-0015：Channels 无 Redis](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)（单 worker 与内存通道层的由来）
 - [ADR-0021：PostgreSQL / Redis / 多 worker](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0021-postgresql-redis-and-multiworker.md)（多 worker 的引入条件）
-- [ADR-0022：校园全景图库](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0022-campus-panorama-library.md)（瓦片方案与静态渲染器）
+- [ADR-0022：校园全景图库](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0022-campus-panorama-library.md)（多级分层方案与静态渲染器）
 - 同 Wiki：[开发指南](Development) · [部署与运维](Operations) · [常见问题](FAQ)
