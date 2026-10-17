@@ -77,6 +77,7 @@ sudo ./scripts/install.sh
 | `EMAIL_HOST_USER` | 163 邮箱账号 | 按需；不配则邮件打印到终端（console 后端） |
 | `EMAIL_HOST_PASSWORD` | 邮箱的 **SMTP 授权码**（不是登录密码） | 配了账号就必填 |
 | `NOTIFICATIONS_DELIVERY_ASYNC` | 通知外发投递模式 | 默认异步（不阻塞请求、失败自动重试）；设 `0` 回退同步投递 |
+| `CLUB_DATA_DIR` | 统一数据根：媒体等持久数据的存放位置 | 可选；缺省 = 安装目录（行为不变），如安装目录下的 `data/` |
 | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 站点公钥 | 按需；与 secret 两项都填才启用 |
 | `TURNSTILE_SECRET_KEY` | Turnstile 服务端密钥（保密） | 按需 |
 | `UPDATE_GITHUB_TOKEN` | 读 Release 用的 GitHub PAT | 自动更新必填 |
@@ -92,7 +93,7 @@ sudo ./scripts/install.sh
 
 - 按站点策略的轮询间隔（默认 900 秒）检查最新 Release，下载到安装目录 `backups/releases/`；支持断点续传、校验失败重下与指数退避重试；未完成的临时文件绝不参与应用。首次启动还会预取当前版本包，作为回滚保险。
 - 只在**应用窗口**内应用：默认 `Asia/Shanghai` 01:00–03:00，且距窗口结束还有至少 30 分钟——总开关与这些参数都在 Django Admin「站点策略」里。
-- 应用流程：写维护旗标拦住访问 → 备份 SQLite 到 `backups/db-<时间戳>.sqlite3` → 解包到暂存目录 → 替换代码树（`.env`、数据库、`media`、`private_media`、`backups`、虚拟环境、`.git` 一律排除）→ 同步依赖 → 迁移数据库 → 收集静态文件 → 重载并健康检查。
+- 应用流程：写维护旗标拦住访问 → 备份 SQLite 到 `backups/db-<时间戳>.sqlite3` → 解包到暂存目录 → 替换代码树（`.env`、数据库、`media`、`private_media`、`data`、`backups`、虚拟环境、`.git` 一律排除）→ 同步依赖 → 迁移数据库 → 收集静态文件 → 重载并健康检查。
 - **成功**后记录当前版本、清理旧包并撤下维护页；**失败或窗口关闭**则自动回滚（恢复上一版本的代码树 + 应用前的数据库快照），若回滚后仍不健康则保留维护页。维护页会按步骤显示进度。
 
 **手动立即升级**（忽略窗口，立刻应用到最新 Release 或指定包）：
@@ -125,14 +126,16 @@ set -a; . ./.env; set +a
 | `private_media/` | 身份证明等私有媒体，**不在** `media/` 内，需单独备份 |
 | `backups/` | 发行包缓存（回滚依据）与更新器自动生成的数据库快照 |
 
-更新器**不碰** `media` / `private_media` / `backups`（在同步排除清单内），因此必须自行安排备份与异地保存。
+> 媒体等持久数据放在**数据根**中：缺省即安装目录本身；启用统一数据根（`CLUB_DATA_DIR`，如安装目录下的 `data/`）后，`media` 与 `private_media` 都位于 `<数据根>/` 之下——机制与换根操作见仓库文档[统一数据根](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/data-root.md)。
+
+更新器**不碰** `data` / `media` / `private_media` / `backups`（在同步排除清单内），因此必须自行安排备份与异地保存。
 
 手动备份（SQLite 用 `.backup`，不要直接 `cp` 运行中的库）：
 
 ```bash
 cd <安装目录>
 sqlite3 db.sqlite3 ".backup 'backups/db-manual-<时间戳>.sqlite3'"
-tar -czf backups/media-<日期>.tar.gz media private_media
+tar -czf backups/data-<日期>.tar.gz data/media data/private_media   # 未启用数据根时改为：media private_media
 ```
 
 建议保留最近 7–30 天版本并同步到对象存储或 NAS；更新器生成的快照按站点策略裁剪（默认保留 5 份）。

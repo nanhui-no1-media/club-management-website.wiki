@@ -15,6 +15,7 @@
 
 - 需求与缺陷以 GitHub Issue 管理，使用 `gh` CLI 操作；议题使用五个标准标签：`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`。
 - 流程：切分支开发 → 推送并开 PR（任意 PR 都会触发 CI）→ 评审通过、CI 全绿后合入 `main`。PR 描述里写清动机、改动范围与自测方式。
+- **不要直接推送 `main`**：改动一律走分支 + PR；PR 被合并后若还要继续改，另开分支 / PR。
 - CI 四个必跑 job 加一个发布 job（配置见 [ci.yml](https://github.com/nhyzcms/club-management-website/blob/main/.github/workflows/ci.yml)）：
 
 | Job | 触发 | 做什么 |
@@ -44,6 +45,7 @@ cd frontend && npx playwright test                           # e2e job（自动�
 - **改动模型必须随代码提交迁移文件**：用 `makemigrations` 生成并入库提交。测试库靠迁移搭建——迁移缺失或损坏会让 `backend` job 直接失败。
 - 测试环境有两项提速设置（密码哈希切 MD5、邮件走内存后端），仅在测试运行时生效，不影响生产。
 - 前端测试：`cd frontend && npm test`（Vitest 单元 / 组件测试）；浏览器 E2E `cd frontend && npx playwright test`（Playwright，chromium；自动起独立库与服务，首次需 `npx playwright install chromium --with-deps`）。涉及 UI 的 PR 仍建议在描述中附验证路径或预览图。
+- **不要在生产服务器上跑测试或构建**：生产机资源很小（2 核 / 2 GB 内存），测试与构建请交 CI（或自己的机器）。
 
 ## 前端构建注意
 

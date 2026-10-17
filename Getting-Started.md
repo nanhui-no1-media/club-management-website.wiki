@@ -106,4 +106,4 @@ Wiki 上继续：
 
 - **`uv.lock` 容易起噪音**：`uv` 的任意命令都可能重写锁文件；提交前用 `git checkout uv.lock` 还原。
 - **前端构建内存不足**：webpack 报 `ERR_WORKER_OUT_OF_MEMORY` 时，用 `NODE_OPTIONS="--max-old-space-size=4096" npm run build` 重试——是机器内存压力，不是代码问题。
-- **部分目录不入库**：`frontend/dist/`、`db.sqlite3`、`media/`、`.env` 都不在仓库里，全新克隆后没有它们是正常的。
+- **部分目录不入库**：`frontend/dist/`、`db.sqlite3`、`media/`、`data/`、`.env` 都不在仓库里，全新克隆后没有它们是正常的。
