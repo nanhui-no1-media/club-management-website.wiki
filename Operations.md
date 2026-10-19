@@ -173,6 +173,13 @@ uv run python manage.py flush_notifications              # 排空内存队列 + 
 uv run python manage.py flush_notifications --limit 500  # 限量（默认 200）
 ```
 
+账号有效期说明群发（一次性运营动作；给全体启用用户发个性化站内私信 + 通知，跳过已注销 / 停用账号，重跑自动去重）：
+
+```bash
+uv run python manage.py send_validity_broadcast --dry-run     # 只统计与预览，不落库
+uv run python manage.py send_validity_broadcast --from admin  # 指定发送者（缺省取最早创建的超级管理员）
+```
+
 ## 常见排障
 
 - **访问 502 Bad Gateway**：常见原因是 Gunicorn 未启动 / 崩溃、socket 文件缺失或权限不对、SELinux 未打标签。依次看 `systemctl status club`、`journalctl -u club`、`run/` 目录与 Nginx 日志。注意 Nginx 的 502 错误页指向维护页，浏览器看到的未必是默认错误页——先以日志定因。

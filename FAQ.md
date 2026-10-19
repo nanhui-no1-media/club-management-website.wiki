@@ -4,21 +4,39 @@
 
 ## 注册之后为什么不能马上用？
 
-注册只是创建了登录账号；新账号默认是「访客」，需要再通过任一验证通道（人工审批 / 邮箱验证 / 认证码 / 后台委任）后，才成为正式「用户」，开放任务认领、活动参与等功能。未验证也可以正常登录和浏览，只是写操作受限。
+注册只是创建了登录账号（注册成功即自动登录）；新账号默认是「访客」，需要再通过任一认证通道（人工审批 / 邮箱认证 / 认证码 / 后台委任）后，才成为正式「用户」，开放任务认领、活动参与等功能。未认证也可以正常登录和浏览，只是写操作受限。
 
-另外，注册后**长期未完成验证**（默认超过 60 天）的账号会被自动停用；如果遇到这类提示，联系社长或服务器管理员处理即可。
+另外，注册后**长期未完成认证**（默认超过 60 天）的账号会被自动停用；如果遇到这类提示，联系社长或服务器管理员处理即可。
 
-下一步：见[成员指南](Guide-Members)的账号验证部分。
+下一步：见[成员指南](Guide-Members)的账号认证部分。
 
-## 验证大概要多久？
+## 认证大概要多久？
 
-邮箱通道点开邮件链接即通过；认证码兑换即时通过；人工审批由信息组人工处理，没有固定的时限（被驳回后可以在验证面板重新提交材料）。管理员 / 超级管理员由后台委任时自动通过，无需自助申请。通过后的认证带**有效期**（默认 365 天），到期后重新走任一通道即可再次认证。
+邮箱通道点开邮件链接即通过；认证码兑换即时通过；人工审批由信息组人工处理，没有固定的时限（被驳回后可以在认证面板重新提交材料）。管理员 / 超级管理员由后台委任时自动通过，无需自助申请。通过后的认证带**有效期**（默认 365 天），到期后重新走任一通道即可再次认证。
 
 下一步：见[成员指南](Guide-Members)。
 
 ## 忘记密码怎么办？
 
 在登录弹窗里点「忘记密码」，输入已绑定的邮箱，重置链接会发往该邮箱（链接 7 天内有效）。没有绑定邮箱的账号，请联系信息组人工处理。
+
+下一步：见[成员指南](Guide-Members)。
+
+## 什么是社员身份编号？怎么认领？
+
+学校会把各届社员名册导入系统，每个人有一个 8 位识别码（工牌二维码本体）。如果在名册里找到与你真实姓名一致的行，注册时（或之后在个人中心「社员身份」）可以用**手机号后四位**认领绑定；绑定后能随时查看识别码。工牌二维码被扫描时只显示姓名 / 届数 / 组别 / 在册状态，不会显示电话等联系方式。找不到自己的名册行请联系信息组。
+
+下一步：见[成员指南](Guide-Members)。
+
+## 为什么改密码还要验证码？
+
+那是**安全验证**（与「认证」是两回事）：修改密码、换绑邮箱、管理安全问题、注销账号等敏感操作前，系统会要求本人确认一次——邮箱验证码（发到已认证邮箱）或安全问题均可；通过后同一操作 10 分钟内免复验。首次设置安全问题需要输入登录密码，属于防「只偷到登录状态」的人加锁。
+
+下一步：见[成员指南](Guide-Members)。
+
+## 怎么注销账号？注销后会怎样？
+
+个人中心「注销账号」：输入当前密码、逐字输入「注销账号」（有安全验证方式时还需本人验证），提交后二次确认即完成。注销是**软删除**——邮箱、头像、证明材料与登录设备记录会被清除、全部登录失效；但历史评论 / 私信保留、统一显示为「该用户已注销」。管理员账号不开放自助注销；注销后无法自行恢复，请谨慎操作。
 
 下一步：见[成员指南](Guide-Members)。
 
@@ -72,6 +90,6 @@
 
 ## 延伸阅读
 
-- 仓库内指南：[访问控制](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md) · [身份验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md) · [问卷系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/surveys.md)
+- 仓库内指南：[访问控制](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md) · [身份认证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/security-verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md) · [问卷系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/surveys.md)
 - 运维相关：[部署与运维（仓库版）](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md) · [后台管理手册](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/admin-guide.md)
 - 同 Wiki：[架构总览](Architecture) · [部署与运维](Operations) · [管理指南](Guide-Admins)

@@ -41,7 +41,7 @@ Django（config.asgi:application）
 
 | 应用 | 负责什么 |
 |---|---|
-| `accounts` | 账号、登录与会话、身份验证、资料与头像 |
+| `accounts` | 账号、登录与会话、身份认证、社员身份编号、安全验证、资料与头像 |
 | `activities` | 活动（众议 / 征集 / 展示 / 调研）与问卷 |
 | `about` | 关于页与站点静态区块内容 |
 | `attachments` | 全站统一附件与上传（大文件走 TUS 断点续传） |
@@ -71,17 +71,18 @@ Django（config.asgi:application）
 
 ## 权限与可见性
 
-全站访问控制以 **Django 权限 + `has_perm` 为唯一判定轴**——不检查分组名，分组只是权限的打包容器；超级管理员是唯一的应用级逃生舱。门禁呈四级谱系：**公开 → 登录 → 已验证 → 具体权限**；「已验证」是身份态（人工审批 / 邮箱 / 认证码等任一通道通过即算数），它本身不授予具体能力，只放开标注「已验证」的功能（如任务认领、活动参与）。读取默认走「身份 + 可见性过滤」，敏感读才使用专门权限；写入 = 权限与所有权的组合。前端只消费服务端算好的 `can_*` 能力布尔来显隐按钮——那是 UI 预判，不是安全边界，真正的校验永远在后端。特别的，**审核是一条正交轴**：它只门控「公开展示」，不改变对象自身的业务状态与生命周期。
+全站访问控制以 **Django 权限 + `has_perm` 为唯一判定轴**——不检查分组名，分组只是权限的打包容器；超级管理员是唯一的应用级逃生舱。门禁呈四级谱系：**公开 → 登录 → 已认证 → 具体权限**；「已认证」是身份态（人工审批 / 邮箱 / 认证码等任一通道通过即算数），它本身不授予具体能力，只放开标注「已认证」的功能（如任务认领、活动参与）。读取默认走「身份 + 可见性过滤」，敏感读才使用专门权限；写入 = 权限与所有权的组合。前端只消费服务端算好的 `can_*` 能力布尔来显隐按钮——那是 UI 预判，不是安全边界，真正的校验永远在后端。特别的，**审核是一条正交轴**：它只门控「公开展示」，不改变对象自身的业务状态与生命周期。
 
 深入阅读：
 
-- 仓库文档：[访问控制](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md) · [身份验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md)
-- Wiki 页面：[管理指南](Guide-Admins)（权限怎么分配与使用）· [成员指南](Guide-Members)（验证与可见范围）
+- 仓库文档：[访问控制](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md) · [身份认证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/security-verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md)
+- Wiki 页面：[管理指南](Guide-Admins)（权限怎么分配与使用）· [成员指南](Guide-Members)（认证与可见范围）
 
 ## 横切机制速览
 
 - **站点策略**：注册 / 私信 / 评论 / 内容审核 / 限流 / 上传上限 / 自动更新等开关集中管理，改动即时生效；前端读取公开投影并据此收敛入口显隐。
-- **身份有效期**：验证不是一劳永逸——认证带有效期（默认 365 天，到期需重新认证）、管理员身份带有效期（默认 730 天，到期自动撤销）、注册后未验证有宽限（默认 60 天，超期自动停用）；由登录与请求时的惰性检查执行，另可用命令定时兜底，到期前两个月 / 一个月会自动提醒本人。
+- **身份有效期**：认证不是一劳永逸——认证带有效期（默认 365 天，到期需重新认证）、管理员身份带有效期（默认 730 天，到期自动撤销）、注册后未认证有宽限（默认 60 天，超期自动停用）；由登录与请求时的惰性检查执行，另可用命令定时兜底，到期前两个月 / 一个月会自动提醒本人；注册成功 / 认证通过时还会弹窗说明到期时间与规则。
+- **安全验证（Step-up）**：修改密码、换绑邮箱、管理安全问题、注销账号等敏感操作前需**本人确认**（邮箱验证码 / 安全问题；与「认证」正交）；通过后 10 分钟内同作用域免复验。
 - **通知外发投递**：站内通知「落库 + 实时推送」走快路径；外发（邮件）默认**异步**——进程内队列 + 守护线程，失败自动退避重试、重启由扫描补投，不新增常驻进程（可设开关回退同步；见 [ADR-0024](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0024-async-notification-delivery.md)）。
 - **单会话与登录保护**：同一账号同一时间只有一个活跃会话；新登录会挤掉旧会话，短时间内异地再登录会先进入保护期。
 - **附件与私有媒体**：全站文件统一走附件模型；身份证明等审计材料存放在非公开位置，只能经鉴权接口读取。
