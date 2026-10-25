@@ -1,6 +1,6 @@
 # 管理指南
 
-本页面向社长、信息组与管理员，覆盖：Django Admin 后台入口与常用操作、审核台四张桌的处理流程、站点策略开关、问卷创建与结果导出、认证码的生成与吊销、社员身份名册管理、用户 / 权限组 / 禁言管理。
+本页面向社长、信息组与管理员，覆盖：Django Admin 后台入口与常用操作、审核台五张桌的处理流程、站点策略开关、问卷创建与结果导出、认证码的生成与吊销、社员身份名册管理、用户 / 权限组 / 禁言管理。
 
 配套阅读：[成员指南](Guide-Members) · [部署与运维](Operations) · [常见问题](FAQ)
 
@@ -9,7 +9,8 @@
 ### 登录与入口
 
 - 在站点域名后加 `/admin/` 访问后台，使用管理员账号登录（账号在部署时创建；如有需要可由运维补建）。
-- 后台与门户共用同一套登录限流与保护：登录**失败**按 IP（默认 30 次/小时）与按用户名 / 邮箱（默认 10 次/小时）双维度计数，超限返回 429；同账号已有未满 10 分钟的当前会话时，另一处登录会先进入保护期（409）。额度可在「站点策略」里调整。
+- 后台与门户共用同一套登录限流与保护：登录**失败**按 IP（默认 30 次/小时）与按用户名 / 邮箱（默认 10 次/小时）双维度计数，超限返回 429；同一账号 **10 分钟内成功登录达到 5 次**后，新登录会短暂进入保护期（409），稍候再试。额度可在「站点策略」里调整。
+- 后台登录同样受**陌生设备二次验证**约束：有二次验证方式的管理员在新设备登录时要先验证；因此建议先在自己的账号里绑定滚动密钥或安全问题，避免换机器时被卡住。
 
 ### 权限从哪来
 
@@ -23,7 +24,7 @@
 | 分区 | 常用内容 |
 | --- | --- |
 | 认证和授权 | 用户、组与权限 |
-| 账户 | Profile、身份证明（只读留底）、社员身份编号与名册导入批次、认证码与兑换记录、安全问题 / 安全验证记录 |
+| 账户 | Profile、身份证明（只读留底）、社员身份编号与名册导入批次、认证码与兑换记录、安全问题 / 安全验证记录、登录事件（只读）、账号设备（只读）、管理端访问记录（只读） |
 | 审核 | 审核（发布）、意见反馈、举报案 |
 | 新闻 / 教程集锦 | 新闻编辑与归档、教程条目 |
 | 活动 | 活动、问卷、问卷结果、投票选项、选票、作品 |
@@ -33,11 +34,11 @@
 | 全站弹窗公告 | 发布 / 编辑 / 下线弹窗公告，查看已读统计与明细 |
 | 统一附件 / 通用 | 附件、站点策略 |
 
-## 二、审核台四张桌
+## 二、审核台五张桌
 
-入口：登录后打开门户的 `/reviews`（用户菜单「审核队列」；手机 UA 下自动改道到手机版 `/#/m/review`，独立界面、规则一致）。四张桌按权限显隐：**身份 / 发布审核（新闻 / 活动 / 教程）/ 意见反馈 / 举报案**；没有对应权限的桌不会出现。每张桌一次呈现一条，处理完自动进入下一条，也可以「下一条」跳过待会儿再处理。
+入口：登录后打开门户的 `/reviews`（用户菜单「审核队列」；手机 UA 下自动改道到手机版 `/#/m/review`，独立界面、规则一致）。五张桌按权限显隐：**身份 / 密码重置 / 发布审核（新闻 / 活动 / 教程）/ 意见反馈 / 举报案**；没有对应权限的桌不会出现。每张桌一次呈现一条，处理完自动进入下一条，也可以「下一条」跳过待会儿再处理。
 
-权限对应：`reviews.moderate`（发布审核）、`reviews.read_feedback`（意见反馈）、`reviews.handle_report`（举报案）、`accounts.can_review_identity`（身份审核）；`reviews.force_publish` 为免审发布权限（默认不授予任何人）。
+权限对应：`reviews.moderate`（发布审核）、`reviews.read_feedback`（意见反馈）、`reviews.handle_report`（举报案）、`accounts.can_review_identity`（身份审核）、`accounts.review_password_reset`（密码重置）；`reviews.force_publish` 为免审发布权限（默认不授予任何人）。
 
 ### 发布审核（新闻 / 活动 / 教程）
 
@@ -56,6 +57,13 @@
 - 有对象的调查票（新闻 / 活动 / 教程 / 评论 / 用户）；同一对象同时只开一案，后来的举报会并入同一案，处理前请读完备下全部举报并打开对象核实。
 - 两个出口：**驳回**（理由必填）或**成立并处置**——按对象执行默认处置：新闻 / 活动 / 教程下架、评论墓碑删除、用户全站禁言（默认永久）。恢复走既有路径（重新上架、解除禁言）。
 - 「反馈」与「举报」不要混：带具体对象的举报走举报案，公众若在反馈里写举报，应引导其使用对象上的举报按钮。
+
+### 密码重置
+
+- 忘记密码、且邮箱失效 / 未绑定的成员，会在「忘记密码 → 联系管理员」提交申请（账号 + 身份证明，证明图落私有存储）。
+- 桌面展示申请人、账号、联系方式与身份证明大图；先核对证明与账号，再选**批准重置**或**驳回**。
+- 批准后：密码重置为默认密码、该账号全部设备下线、首次登录强制改密，并通知当事人；驳回只关申请，不动密码。
+- 只能处理「待处理」的申请；不能审批自己的申请。权限：`accounts.review_password_reset`（默认随「社长」「信息组」组）。
 
 ### 身份审核
 
@@ -143,6 +151,13 @@
 - 账户 → Profile：可按认证状态（任一通道通过且未过期即「已认证」）与身份条件过滤，用于盘点谁还没有完成认证；列表含「注册认证截止」，持 `accounts.manage_validity` 权限者（默认「社长」「信息组」）可对**下位**用户显式延 / 缩。
 - **账号 / 管理员有效期**：管理员身份到期会被系统自动撤销（默认 730 天，重新授予即重新起算）；用户编辑页内嵌「认证通道」表，可查看与调整各通道的「有效期至」（同样的下位约束）。认证 / 管理员身份到期前（还剩两个月 / 一个月），系统会自动向本人发站内提醒。
 
+### 登录记录与设备（只读审计）
+
+- 账户 → **登录事件**：全站登录流水（成功 / 失败 / 被限流 / 待二次验证），可按结果、城市、新设备过滤；账号不存在的撞库也会留一行。用来判断「某人说没登录过」「账号是不是被共享」这类问题。
+- 账户 → **账号设备**：每个账号的设备名、平台、最近城市、信任时间、撤销时间。**信任只由「在该设备完成过一次二次验证」写入**，后台不能手改。
+- 账户 → **管理端访问记录**：谁看了谁的登录记录 / 设备列表。**查看即留痕**——打开前两张表的列表页就会写一条。
+- 位置是 IP 推算的**城市级**结果（可能落到运营商出口城市），不是 GPS。
+
 ### 权限组
 
 - 组只是「权限束」的便利容器：可改名、可删除、可另建；鉴权只认权限代号，不认组名。
@@ -166,5 +181,5 @@
 
 - 后台管理手册：[docs/operations/admin-guide.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/admin-guide.md)
 - 审核系统指南：[docs/guides/moderation.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md)
-- 身份认证与认证码：[docs/guides/certification.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/security-verification.md) · [ADR-0020](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0020-authcode-verification-channel.md)
+- 身份认证与认证码：[docs/guides/certification.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/security-verification.md) · [账号与安全](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/account-security.md) · [ADR-0020](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0020-authcode-verification-channel.md)
 - 配置参考与站点策略字段：[docs/configuration.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md) · [docs/api/common.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/api/common.md)

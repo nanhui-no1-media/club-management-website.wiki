@@ -77,6 +77,8 @@ sudo ./scripts/install.sh
 | `EMAIL_HOST_USER` | 163 邮箱账号 | 按需；不配则邮件打印到终端（console 后端） |
 | `EMAIL_HOST_PASSWORD` | 邮箱的 **SMTP 授权码**（不是登录密码） | 配了账号就必填 |
 | `NOTIFICATIONS_DELIVERY_ASYNC` | 通知外发投递模式 | 默认异步（不阻塞请求、失败自动重试）；设 `0` 回退同步投递 |
+| `LOGIN_CHALLENGE` | 陌生设备二次验证开关 | 默认开启；线上异常可设 `0` 应急关闭挑战（设备与登录记录照常写入） |
+| `IP2REGION_DB` | 离线 IP 库路径 | 可选；默认安装目录下 `data/ip2region_v4.xdb`，缺失时登录记录只记 IP、不显示城市 |
 | `CLUB_DATA_DIR` | 统一数据根：媒体等持久数据的存放位置 | 可选；缺省 = 安装目录（行为不变），如安装目录下的 `data/` |
 | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 站点公钥 | 按需；与 secret 两项都填才启用 |
 | `TURNSTILE_SECRET_KEY` | Turnstile 服务端密钥（保密） | 按需 |
@@ -183,7 +185,7 @@ uv run python manage.py send_validity_broadcast --from admin  # 指定发送者�
 ## 常见排障
 
 - **访问 502 Bad Gateway**：常见原因是 Gunicorn 未启动 / 崩溃、socket 文件缺失或权限不对、SELinux 未打标签。依次看 `systemctl status club`、`journalctl -u club`、`run/` 目录与 Nginx 日志。注意 Nginx 的 502 错误页指向维护页，浏览器看到的未必是默认错误页——先以日志定因。
-- **403 / 429 等语义**：`403 registration_closed` / `verification_closed` 表示站点策略关闭了对应开关；`429 login_throttled` 表示登录失败次数超限（响应带 `Retry-After`）；`409 login_protection` 表示账号已有未满 10 分钟的活跃会话；`401 session_superseded` 表示同账号在别处登录被挤下线。CSRF 失效检查 Cookie 与 `X-Forwarded-Proto`；Host 被拒检查 `ALLOWED_HOSTS`。
+- **403 / 429 等语义**：`403 registration_closed` / `verification_closed` 表示站点策略关闭了对应开关；`429 login_throttled` 表示登录失败次数超限（响应带 `Retry-After`）；`409 login_protection` 表示同一账号 10 分钟内成功登录已达 5 次，新登录被短暂挡住；`401 session_superseded` 表示会话被顶替 / 手动下线（多端登录）。CSRF 失效检查 Cookie 与 `X-Forwarded-Proto`；Host 被拒检查 `ALLOWED_HOSTS`。
 - **静态文件 / 图片 404**：重跑 `collectstatic --noinput`；核对静态根、媒体根与 Nginx 的 `/static/`、`/media/` 别名一致；首页渲染失败时确认前端产物存在（`frontend/dist/index.html`）。
 - **`database is locked`**：SQLite 部署保持单 worker（不要直接调大；需要多 worker 先切 PostgreSQL + Redis）；不要绕过维护旗标手工迁移——更新流程先拦访问再迁移正是为了避免并发写；避免热点写操作同时发生。
 - **WebSocket 连不上 / 约一分钟断一次**：检查 Nginx 是否带 `proxy_http_version 1.1` 与 `Upgrade` / `Connection` 头（80 与 443 两个 server 块都要）、空闲超时是否设为长值（如 7 天）；确认启动脚本是 `UvicornWorker`、单 worker、`config.asgi:application` 写法。页面功能不受影响：评论、私信、通知走 HTTP，只是不实时推送。
