@@ -22,6 +22,7 @@ Nginx
 
 - Gunicorn 只监听安装目录下的 unix socket（`run/gunicorn.sock`），对外只有 Nginx 的 80 / 443；不需要开放其他端口。
 - **缺省单 worker**：不配 Redis 时内存通道层（`InMemoryChannelLayer`）不能跨进程扇出——保持 1 个 worker（[ADR-0015](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）；配置 `REDIS_URL` 后可提高 `GUNICORN_WORKERS`（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0021-postgresql-redis-and-multiworker.md)；SQLite 怕多写者，多 worker 建议同时切 PostgreSQL）。
+- **PostgreSQL 连接池**：支持 pgbouncer 的 transaction pooling——`DB_PORT` 指向池端口即可；服务端游标与 psycopg3 自动 prepared statements 已在配置中关闭，无需额外设置。
 - WebSocket 两条：`/ws/messaging/`（须登录，推私信 / 通知）与 `/ws/exam-board/`（匿名可连的教室看板广播）。
 - **更新守护进程与 web 同 cgroup、同生命周期**：启动脚本以兄弟进程方式拉起 `scripts/updater.py`；停服务时 systemd 清理整个 cgroup，因此没有单独的更新 service unit。
 - Nginx 两段协议：浏览器 → Nginx 用 HTTP/1.1（有 TLS 后可开 HTTP/2）；Nginx → Gunicorn **一律 HTTP/1.1**，必须透传 `Upgrade` / `Connection` 头；整站一个 `location /` 反代到 unix socket 即可，不要按路径拆成两套上游协议。
