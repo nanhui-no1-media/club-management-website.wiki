@@ -46,14 +46,14 @@ Django（config.asgi:application）
 | `about` | 关于页与站点静态区块内容 |
 | `announcements` | 全站弹窗公告（原件保真渲染、受众、已读台账） |
 | `attachments` | 全站统一附件与上传（大文件走 TUS 断点续传） |
-| `common` | 站点策略、维护模式等公共设施 |
+| `common` | 站点策略、维护模式、跨模块公共模型（标签、内容锚点） |
 | `exam_board` | 考试看板（批次 / 科目、题目误刊） |
 | `messaging` | 评论、私信、通知、横幅公告、禁言 |
 | `news` | 社团新闻 |
 | `panorama` | 校园全景图库（DJI 导入、分层切片、多级浏览） |
 | `recruitment` | 招生与加入（招生公告、自我介绍问卷） |
 | `reviews` | 统一审核系统：发布审核 / 意见反馈 / 举报案 |
-| `tasks` | 任务与标签，状态机流转 |
+| `tasks` | 任务，状态机流转 |
 | `tutorials` | 教程文章（视频 / 文档） |
 
 各模块接口的字段级说明见仓库 `docs/api/` 目录，本页只做全景概述。
