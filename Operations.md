@@ -183,6 +183,23 @@ uv run python manage.py send_validity_broadcast --dry-run     # 只统计与预�
 uv run python manage.py send_validity_broadcast --from admin  # 指定发送者（缺省取最早创建的超级管理员）
 ```
 
+上传上限 / 安全头漂移自检（部署或改过 Nginx 后跑一次；以服务账号运行，需读取 `nginx -T` 的生效配置）：
+
+```bash
+uv run python manage.py nginx_doctor
+uv run python manage.py nginx_doctor --nginx-conf /etc/nginx/conf.d/club.conf --json
+```
+
+它比对 `nginx -T` 里生效的 `client_max_body_size`（不得小于站点策略的同步 / tus 上传上限）与 `/media/` 的三条安全头（`nosniff` / `X-Frame-Options` / CSP `sandbox`）；漂移即非零退出，可直接挂进巡检。
+
+问卷附件回收（问卷文件题为匿名上传，落台账；默认只预演，确认后加 `--apply`）：
+
+```bash
+uv run python manage.py sweep_survey_uploads             # 预演：超过 7 天且未被任何作答引用的文件
+uv run python manage.py sweep_survey_uploads --apply     # 删除文件与台账行
+uv run python manage.py sweep_survey_uploads --days 14   # 放宽保留窗口（默认 7 天）
+```
+
 ## 常见排障
 
 - **访问 502 Bad Gateway**：常见原因是 Gunicorn 未启动 / 崩溃、socket 文件缺失或权限不对、SELinux 未打标签。依次看 `systemctl status club`、`journalctl -u club`、`run/` 目录与 Nginx 日志。注意 Nginx 的 502 错误页指向维护页，浏览器看到的未必是默认错误页——先以日志定因。
