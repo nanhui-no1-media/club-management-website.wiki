@@ -1,6 +1,6 @@
 # 部署与运维
 
-本页面向负责服务器部署与日常运维的同学，概括生产环境如何运行、如何安装与更新、如何备份与排障。逐项细节以仓库内文档为准：[部署与运维指南](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md) · [配置参考](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md)。
+本页面向负责服务器部署与日常运维的同学，概括生产环境如何运行、如何安装与更新、如何备份与排障。逐项细节以仓库内文档为准：[部署与运维指南](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/deployment.md) · [配置参考](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/configuration.md)。
 
 ## 运行架构
 
@@ -21,7 +21,7 @@ Nginx
 关键点：
 
 - Gunicorn 只监听安装目录下的 unix socket（`run/gunicorn.sock`），对外只有 Nginx 的 80 / 443；不需要开放其他端口。
-- **缺省单 worker**：不配 Redis 时内存通道层（`InMemoryChannelLayer`）不能跨进程扇出——保持 1 个 worker（[ADR-0015](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）；配置 `REDIS_URL` 后可提高 `GUNICORN_WORKERS`（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0021-postgresql-redis-and-multiworker.md)；SQLite 怕多写者，多 worker 建议同时切 PostgreSQL）。
+- **缺省单 worker**：不配 Redis 时内存通道层（`InMemoryChannelLayer`）不能跨进程扇出——保持 1 个 worker（[ADR-0015](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0015-channels-without-redis.md)）；配置 `REDIS_URL` 后可提高 `GUNICORN_WORKERS`（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0021-postgresql-redis-and-multiworker.md)；SQLite 怕多写者，多 worker 建议同时切 PostgreSQL）。
 - **PostgreSQL 连接池**：支持 pgbouncer 的 transaction pooling——`DB_PORT` 指向池端口即可；服务端游标与 psycopg3 自动 prepared statements 已在配置中关闭，无需额外设置。
 - WebSocket 两条：`/ws/messaging/`（须登录，推私信 / 通知）与 `/ws/exam-board/`（匿名可连的教室看板广播）。
 - **更新守护进程与 web 同 cgroup、同生命周期**：启动脚本以兄弟进程方式拉起 `scripts/updater.py`；停服务时 systemd 清理整个 cgroup，因此没有单独的更新 service unit。
@@ -86,7 +86,7 @@ sudo ./scripts/install.sh
 | `UPDATE_GITHUB_TOKEN` | 读 Release 用的 GitHub PAT | 自动更新必填 |
 | `UPDATE_GITHUB_REPO` | 更新来源仓库 `owner/repo` | 默认即本项目仓库 |
 
-逐项默认值、派生逻辑与代码读取的额外变量见[配置参考](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md)。
+逐项默认值、派生逻辑与代码读取的额外变量见[配置参考](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/configuration.md)。
 
 ## 自动更新机制
 
@@ -129,7 +129,7 @@ set -a; . ./.env; set +a
 | `private_media/` | 身份证明等私有媒体，**不在** `media/` 内，需单独备份 |
 | `backups/` | 发行包缓存（回滚依据）与更新器自动生成的数据库快照 |
 
-> 媒体等持久数据放在**数据根**中：缺省即安装目录本身；启用统一数据根（`CLUB_DATA_DIR`，如安装目录下的 `data/`）后，`media` 与 `private_media` 都位于 `<数据根>/` 之下——机制与换根操作见仓库文档[统一数据根](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/data-root.md)。
+> 媒体等持久数据放在**数据根**中：缺省即安装目录本身；启用统一数据根（`CLUB_DATA_DIR`，如安装目录下的 `data/`）后，`media` 与 `private_media` 都位于 `<数据根>/` 之下——机制与换根操作见仓库文档[统一数据根](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/data-root.md)。
 
 更新器**不碰** `data` / `media` / `private_media` / `backups`（在同步排除清单内），因此必须自行安排备份与异地保存。
 
@@ -192,6 +192,16 @@ uv run python manage.py nginx_doctor --nginx-conf /etc/nginx/conf.d/club.conf --
 
 它比对 `nginx -T` 里生效的 `client_max_body_size`（不得小于站点策略的同步 / tus 上传上限）与 `/media/` 的三条安全头（`nosniff` / `X-Frame-Options` / CSP `sandbox`）；漂移即非零退出，可直接挂进巡检。
 
+账号彻底删除（物理删除，不可恢复；日常优先用后台「强制彻底删除」动作，命令行只用于服务器侧应急）：
+
+```bash
+uv run python manage.py hard_delete_account <用户名或id>                              # 预检：只打印目标，不删除
+uv run python manage.py hard_delete_account <用户名或id> --mode keep --reason "冒用身份注册" --yes
+uv run python manage.py hard_delete_account <用户名或id> --mode purge --reason "垃圾账号" --yes
+```
+
+`keep`（默认）保留内容并匿名化到墓碑账号，`purge` 连内容一起删；`--yes` 必填。每次执行写 `AccountDeletionLog`，不会删除社员名册行，也不能删最后一个可用超级管理员。
+
 问卷附件回收（问卷文件题为匿名上传，落台账；默认只预演，确认后加 `--apply`）：
 
 ```bash
@@ -209,11 +219,11 @@ uv run python manage.py sweep_survey_uploads --days 14   # 放宽保留窗口（
 - **WebSocket 连不上 / 约一分钟断一次**：检查 Nginx 是否带 `proxy_http_version 1.1` 与 `Upgrade` / `Connection` 头（80 与 443 两个 server 块都要）、空闲超时是否设为长值（如 7 天）；确认启动脚本是 `UvicornWorker`、单 worker、`config.asgi:application` 写法。页面功能不受影响：评论、私信、通知走 HTTP，只是不实时推送。
 - **全站一直 503（维护页不撤）**：用 `manage.py maintenance status` 查看原因；`reason=update` 表示有更新卡住，查看日志后可用 `--apply-now` 或 `--rollback` 收尾。
 
-更多故障场景（自动更新不生效等）与完整命令清单见[仓库部署文档](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md)。
+更多故障场景（自动更新不生效等）与完整命令清单见[仓库部署文档](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/deployment.md)。
 
 ## 相关
 
 - [快速开始](Getting-Started) —— 本地开发环境搭建
 - [架构总览](Architecture) —— 系统结构与请求链路
 - [常见问题](FAQ) —— 使用侧问题速查
-- 仓库文档：[部署与运维指南](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md) · [配置参考](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md) · [安装脚本](https://github.com/nhyzcms/club-management-website/blob/main/scripts/install.sh)
+- 仓库文档：[部署与运维指南](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/deployment.md) · [配置参考](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/configuration.md) · [安装脚本](https://github.com/nhyzcms/club-management-website/blob/main/scripts/install.sh)

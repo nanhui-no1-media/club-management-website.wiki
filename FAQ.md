@@ -56,7 +56,7 @@
 
 ## 活动投票怎么算？
 
-投票按身份计：登录成员一人一张选票，投出后不可更改；全部成员投完时自动结算，也可以由发起人提前结算。受众为「公开」的活动，未登录游客也能投——按设备标识去重（一设备一票），游客票只作留痕、不参与结算。
+投票按身份计：登录成员一人一张选票，投出后不可更改；全部成员投完时自动结算，也可以由发起人提前结算。受众为「公开」的活动，未登录游客也能投——按设备标识去重（一设备一票），游客票只作留痕、不参与结算。受众为「仅社员」的活动还要求账号先绑定社员名册（已毕业 / 已退社也算），没绑定会提示「该活动仅社员可参与」。
 
 下一步：见[功能一览](Features)。
 
@@ -106,6 +106,6 @@
 
 ## 延伸阅读
 
-- 仓库内指南：[访问控制](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md) · [身份认证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/security-verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md) · [问卷系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/surveys.md)
-- 运维相关：[部署与运维（仓库版）](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/deployment.md) · [后台管理手册](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/admin-guide.md)
+- 仓库内指南：[访问控制](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/access-control.md) · [身份认证](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/security-verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/moderation.md) · [问卷系统](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/surveys.md)
+- 运维相关：[部署与运维（仓库版）](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/deployment.md) · [后台管理手册](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/admin-guide.md)
 - 同 Wiki：[架构总览](Architecture) · [部署与运维](Operations) · [管理指南](Guide-Admins)

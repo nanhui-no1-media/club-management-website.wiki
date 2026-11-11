@@ -5,8 +5,8 @@
 ## 系统结构
 
 - **单体 Django 应用**：同一进程对外提供 REST API（Django REST Framework）、Django Admin 管理后台、WebSocket 实时推送（Django Channels），并**直接托管 React 构建产物**——没有独立的前端服务。
-- **生产形态**：Nginx（唯一对外入口）+ Gunicorn（ASGI / UvicornWorker）+ systemd；缺省单 worker + SQLite（开发与生产同款），可选 PostgreSQL + Redis 频道层并提高 worker 数（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0021-postgresql-redis-and-multiworker.md)）。
-- **Redis 依赖是可选的**：不配 Redis 时实时推送使用进程内内存通道层（InMemory Channel Layer），实时连接只在本进程内有效、worker 保持 1（[ADR-0015](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)）；配置 Redis 频道层后可多 worker（SQLite 怕多写者，建议同时切换 PostgreSQL）。
+- **生产形态**：Nginx（唯一对外入口）+ Gunicorn（ASGI / UvicornWorker）+ systemd；缺省单 worker + SQLite（开发与生产同款），可选 PostgreSQL + Redis 频道层并提高 worker 数（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0021-postgresql-redis-and-multiworker.md)）。
+- **Redis 依赖是可选的**：不配 Redis 时实时推送使用进程内内存通道层（InMemory Channel Layer），实时连接只在本进程内有效、worker 保持 1（[ADR-0015](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0015-channels-without-redis.md)）；配置 Redis 频道层后可多 worker（SQLite 怕多写者，建议同时切换 PostgreSQL）。
 - **两条 WebSocket**：
   - `/ws/messaging/` —— 须登录；推送评论 / 私信 / 通知（只做「去刷新」提示，数据仍走 HTTP）。
   - `/ws/exam-board/` —— 公开可连；教室看板的课表与题目误刊广播。
@@ -69,7 +69,7 @@ Django（config.asgi:application）
 - **富文本与问卷**：内容编辑用 Tiptap（服务端做安全清洗），问卷基于 SurveyJS（编辑、填写、统计一套体系）。
 - **主题**：支持浅色 / 深色 / 跟随系统三态切换（顶栏切换、偏好按设备保存），切换即时生效；后台管理界面同步跟随。深色页面底色为纯黑（`#000`，OLED 省电），卡片与表单靠层级色区分。
 
-前端的完整结构（目录、路由清单、组件分组、样式体系）见仓库[前端架构文档](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/frontend.md)。
+前端的完整结构（目录、路由清单、组件分组、样式体系）见仓库[前端架构文档](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/architecture/frontend.md)。
 
 ## 权限与可见性
 
@@ -77,7 +77,7 @@ Django（config.asgi:application）
 
 深入阅读：
 
-- 仓库文档：[访问控制](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/access-control.md) · [身份认证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/security-verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md)
+- 仓库文档：[访问控制](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/access-control.md) · [身份认证](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/security-verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/moderation.md)
 - Wiki 页面：[管理指南](Guide-Admins)（权限怎么分配与使用）· [成员指南](Guide-Members)（认证与可见范围）
 
 ## 横切机制速览
@@ -85,17 +85,17 @@ Django（config.asgi:application）
 - **站点策略**：拆成五张领域表（认证 / 频控 / 上传 / 更新 / 内容策略），注册 / 私信 / 评论 / 内容审核 / 限流 / 上传上限 / 自动更新等开关集中管理，改动即时生效；前端读取公开投影并据此收敛入口显隐。
 - **身份有效期**：认证不是一劳永逸——认证带有效期（默认 365 天，到期需重新认证）、管理员身份带有效期（默认 730 天，到期自动撤销）、注册后未认证有宽限（默认 60 天，超期自动停用）；由登录与请求时的惰性检查执行，另可用命令定时兜底，到期前两个月 / 一个月会自动提醒本人；注册成功 / 认证通过时还会弹窗说明到期时间与规则。
 - **安全验证（Step-up）**：修改密码、换绑邮箱、管理安全问题、注销账号等敏感操作前需**本人确认**（动态口令 / 邮箱验证码 / 安全问题 / 恢复代码，按操作与账号可用性过滤；与「认证」正交）；通过后 10 分钟内同作用域免复验。
-- **通知外发投递**：站内通知「落库 + 实时推送」走快路径；外发（邮件）默认**异步**——进程内队列 + 守护线程，失败自动退避重试、重启由扫描补投，不新增常驻进程（可设开关回退同步；见 [ADR-0024](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0024-async-notification-delivery.md)）。
+- **通知外发投递**：站内通知「落库 + 实时推送」走快路径；外发（邮件）默认**异步**——进程内队列 + 守护线程，失败自动退避重试、重启由扫描补投，不新增常驻进程（可设开关回退同步；见 [ADR-0024](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0024-async-notification-delivery.md)）。
 - **多端登录与登录保护**：同一账号最多 3 台设备同时保持登录态，第 4 台登录自动顶掉最久未活动的那台；被顶设备收到 `session_superseded` 下线提示。同一账号 10 分钟内成功登录达到 5 次后，新登录会短暂进入保护期。
-- **账号安全中心**：登录方式（密码 / 邮箱 / 安全问题 / 滚动密钥 / 恢复代码）、设备列表与登录记录集中在一页；设备信任只由「在这台设备完成过一次二次验证」写入，新设备登录要过 202 挑战，没有任何二次验证方式的账号本次豁免并提示绑定（见 [ADR-0029](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0029-account-security-center.md)）。
+- **账号安全中心**：登录方式（密码 / 邮箱 / 安全问题 / 滚动密钥 / 恢复代码）、设备列表与登录记录集中在一页；设备信任只由「在这台设备完成过一次二次验证」写入，新设备登录要过 202 挑战，没有任何二次验证方式的账号本次豁免并提示绑定（见 [ADR-0029](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0029-account-security-center.md)）。
 - **附件与私有媒体**：全站文件统一走附件模型；身份证明等审计材料存放在非公开位置，只能经鉴权接口读取。
 - **自动更新**：与主进程同生命周期的更新守护进程按 Release 自动升级；应用前自动备份数据库，失败自动回滚（见[部署与运维](Operations)）。
 
 ## 延伸阅读
 
-- 仓库架构文档：[架构总览（详版）](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/overview.md) · [前端架构](https://github.com/nhyzcms/club-management-website/blob/main/docs/architecture/frontend.md)
-- [API 总览与全局约定](https://github.com/nhyzcms/club-management-website/blob/main/docs/api/README.md)（认证 / CSRF / 分页 / 错误格式）
-- [ADR-0015：Channels 无 Redis](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0015-channels-without-redis.md)（单 worker 与内存通道层的由来）
-- [ADR-0021：PostgreSQL / Redis / 多 worker](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0021-postgresql-redis-and-multiworker.md)（多 worker 的引入条件）
-- [ADR-0022：校园全景图库](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0022-campus-panorama-library.md)（多级分层方案与静态渲染器）
+- 仓库架构文档：[架构总览（详版）](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/architecture/overview.md) · [前端架构](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/architecture/frontend.md)
+- [API 总览与全局约定](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/api/README.md)（认证 / CSRF / 分页 / 错误格式）
+- [ADR-0015：Channels 无 Redis](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0015-channels-without-redis.md)（单 worker 与内存通道层的由来）
+- [ADR-0021：PostgreSQL / Redis / 多 worker](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0021-postgresql-redis-and-multiworker.md)（多 worker 的引入条件）
+- [ADR-0022：校园全景图库](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0022-campus-panorama-library.md)（多级分层方案与静态渲染器）
 - 同 Wiki：[开发指南](Development) · [部署与运维](Operations) · [常见问题](FAQ)

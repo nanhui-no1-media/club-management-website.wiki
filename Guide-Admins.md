@@ -24,11 +24,11 @@
 | 分区 | 常用内容 |
 | --- | --- |
 | 认证和授权 | 用户、组与权限 |
-| 账户 | Profile、身份证明（只读留底）、社员身份编号与名册导入批次、认证码与兑换记录、安全问题 / 安全验证记录、登录事件（只读）、账号设备（只读）、管理端访问记录（只读） |
+| 账户 | Profile、身份证明（只读留底）、社员身份编号与名册导入批次、社员设备、认证码与兑换记录、安全问题 / 安全验证记录、登录事件（只读）、账号设备（只读）、管理端访问记录（只读）、彻底删除审计（只读） |
 | 审核 | 审核（发布）、意见反馈、举报案 |
 | 新闻 / 教程集锦 | 新闻编辑与归档、教程条目 |
 | 互动（后台旧称；门户叫「活动」） | 互动、问卷、问卷结果、投票选项、选票、作品 |
-| 活动 | Event 壳（明信片互寄宿主）；明信片配置 / 条码 / AI / 复核 / 记录在门户 `/#/postcard/admin` |
+| 活动 | Event 壳（明信片互寄宿主）；明信片配置（年度批次，只读 + 整批删除）；其余配置 / 条码 / AI / 复核 / 记录在门户 `/#/postcard/admin` |
 | 任务管理 | 任务、认领请求、标签 |
 | 加入社团 / 考试看板 / 关于页 | 招生公告（单例）、考试与批次、关于页区块 |
 | 站内通信 | 横幅公告、评论区、会话与私信、通知（只读） |
@@ -83,11 +83,11 @@
 
 - **配置**：标题 / 简介 / 起止时间 / 寄出与下发节点 / 可参与年级 / 寄达校清单 / 公告正文与 PDF。开始后壳字段锁定，节点、学校清单、公告仍可改。
 - **条码**：1500–10000（步进 500，默认 6000）增量生成；「覆盖重建」只清未占用条码；A4 整版 PDF 40×20mm、每页 65 枚。
-- **AI**：OpenAI 兼容配置（Key 写后不可读；模型 ID 支持 DeepSeek / OpenCode-GO 快捷预设，模型清单从服务商 `/models` 实时拉取）、连接测试、填写样例（至少一条才开放登记）、海报导入寄达校（只回结果，核对后保存才生效）。
+- **AI**：OpenAI 兼容配置（Key 写后不可读；模型 ID 支持 DeepSeek / OpenCode-GO 快捷预设，模型清单从服务商 `/models` 实时拉取）、**前置提示词**（每次请求并入首条 system 消息）、连接测试（用当前填写的草稿参数，不落库）、填写样例（至少一条才开放登记）、海报导入寄达校（只回结果，核对后保存才生效）。
 - **模拟环境**：管理端右上「模拟活动」（`/#/postcard/admin?sim=1`）进入内存沙箱——管理端六分区 + 用户端登记 / 查询 / 历史 + 复核 + 签收全链路可演练；AI 判定真跑但不落库、不存照片、不写审计；退出前二次确认，退出 / 刷新即清空，正式数据不受影响。
 - **记录 / 导出 / 统计**：按条目列表与筛选、xlsx / PDF 导出、按校 / 年级 / 日统计（已取消不计入）。
 - **签收**：`/#/postcard/receive` 扫 7 位条码 → 确认报寄；误签可回退。
-- 多届：归档当前活动并「开启新一届」，复制年级与学校清单；旧数据保留。
+- 多届：归档当前活动并「开启新一届」，复制年级与学校清单；**AI 配置继承但 API Key 清空**，需重新填写；旧数据保留。需要彻底清掉某一届时，用 Django 后台「活动 → 明信片配置」的只读一览 + 动作「删除该年度互寄批次（含全部数据，不可恢复）」（二次确认，先清照片 / 样例 / 公告 PDF）。
 
 后台补充：Django Admin 的「审核」「账户」下也有对应记录与批量动作（发布审核支持批量通过 / 驳回 / 下架，非法转移的条目会被跳过并计数）。日常清队列建议优先用 `/reviews`（一屏一条、自动前进），后台留给批量操作与排查。
 
@@ -148,6 +148,7 @@
 - **自动匹配**：导入时按真实姓名唯一命中自动绑定账号；其余留待成员注册期**自助认领**（手机号后四位核验）或手动绑定。**校牌号**：在校生 / 毕业生注册时可选填，姓名 + 校牌号与名册唯一命中即在注册时直接绑定；名册为空时按姓名写回，名册有值以名册为准。
 - **列表与动作**：可按绑定状态 / 届数 / 状态过滤，按姓名 / 识别码 / 电话搜索；支持导出二维码（ZIP / PNG）、导出条形码（Code128 的 12 位签名载荷，供站内「编号查询」页 `/#/v` 扫码或扫码枪读取；手机系统相机扫一维码只显示数字）、导出条形码 SVG（矢量 · 透明底，印在有色工牌上不带白底）、重新运行自动匹配、解绑账号（保留名册行）。
 - **隐私**：电话仅后台可见、只用于认领校验；公开的扫码校验页只显示姓名 / 届数 / 在册状态，不下发电话 / 校牌号。
+- **社员设备**（`账户 → 社员设备`）：社员在个人中心「我的设备」登记的、可带到活动的物品（只存物品名，每人最多 30 项）。可按届数筛选、按姓名 / 物品名搜索；用户详情页内嵌只读列表，管理员可删除明显不合适的条目。
 
 ## 七、全站弹窗公告
 
@@ -164,7 +165,8 @@
 
 - 认证和授权 → 用户：可按 `is_staff` / `is_active` / 已注销过滤，按用户名 / 邮箱 / 姓名搜索；编辑页内嵌个人资料表单（头像、昵称、简介等）。
 - 批量动作「**封禁**」：停用账号 + 吊销既有会话 + 邮件通知；会自动跳过自己、超级管理员与已停用账号。
-- **账号注销**：成员可自助注销（软删除，ADR-0027）——敏感信息清除、登录失效，行与历史内容保留（列表「已注销」列标出）。后台**不要物理删除用户行**；处理「删号」请求时引导成员走门户自助注销，或停用其账号。
+- **账号注销**：成员可自助注销（软删除，ADR-0027）——敏感信息清除、登录失效，行与历史内容保留（列表「已注销」列标出）。处理「删号」请求时优先引导成员走门户自助注销，或停用其账号。
+- **强制彻底删除**（物理删除，不可恢复）：用户列表动作「强制彻底删除（不可恢复）」，用于冒用身份 / 批量垃圾号。确认页需选内容模式（`keep` = 保留内容并挂到墓碑账号、显示「该用户已注销」，默认；`purge` = 连内容一起删）、填原因，并逐字输入「彻底删除」。两种模式都会清掉个人数据（实名 / 邮箱 / 认证材料 / 安全问题 / TOTP / 会话设备 / 登录事件 / 通知 / 明信片登记），**社员名册行只解绑不删**；不能删自己 / 最后一个可用超管，删管理员需超管。每次执行写 `账户 → 彻底删除审计`。服务器侧应急命令：`manage.py hard_delete_account`（详见仓库部署文档）。
 - 账户 → Profile：可按认证状态（任一通道通过且未过期即「已认证」）与身份条件过滤，用于盘点谁还没有完成认证；列表含「注册认证截止」与「校牌号」。注册认证截止按站点宽限计算，B4 拆表后后台暂未提供单独编辑入口；持 `accounts.manage_validity` 权限者（默认「社长」「信息组」）仍可在用户编辑页调整**认证通道**的「有效期至」（仅限下位用户）。
 - **账号 / 管理员有效期**：管理员身份到期会被系统自动撤销（默认 730 天，重新授予即重新起算）；用户编辑页内嵌「认证通道」表，可查看与调整各通道的「有效期至」（同样的下位约束）。认证 / 管理员身份到期前（还剩两个月 / 一个月），系统会自动向本人发站内提醒。
 
@@ -196,7 +198,7 @@
 
 ## 十、相关文档
 
-- 后台管理手册：[docs/operations/admin-guide.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/operations/admin-guide.md)
-- 审核系统指南：[docs/guides/moderation.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/moderation.md)
-- 身份认证与认证码：[docs/guides/certification.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/security-verification.md) · [账号与安全](https://github.com/nhyzcms/club-management-website/blob/main/docs/guides/account-security.md) · [ADR-0020](https://github.com/nhyzcms/club-management-website/blob/main/docs/adr/0020-authcode-verification-channel.md)
-- 配置参考与站点策略字段：[docs/configuration.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/configuration.md) · [docs/api/common.md](https://github.com/nhyzcms/club-management-website/blob/main/docs/api/common.md)
+- 后台管理手册：[docs/operations/admin-guide.md](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/admin-guide.md)
+- 审核系统指南：[docs/guides/moderation.md](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/moderation.md)
+- 身份认证与认证码：[docs/guides/certification.md](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/security-verification.md) · [账号与安全](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/account-security.md) · [ADR-0020](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0020-authcode-verification-channel.md)
+- 配置参考与站点策略字段：[docs/configuration.md](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/configuration.md) · [docs/api/common.md](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/api/common.md)
