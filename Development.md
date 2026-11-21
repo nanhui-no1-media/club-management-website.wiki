@@ -4,29 +4,36 @@
 
 ## 分支与 Commit 约定
 
-- 分支命名：`feat/<简短描述>`、`fix/<简短描述>`、`refactor/<简短描述>`；发版整合用 `release/<日期>`（如 `release/2026-09-25`）。
-- Commit 信息：conventional 前缀 + 可选作用域 + **中文说明**，常用前缀 `feat` / `fix` / `refactor` / `chore` / `docs` / `style` / `perf` / `revert`。示例：
+- 分支命名：`feat/<简短描述>`、`fix/<简短描述>`、`chore/<简短描述>`、`docs/<简短描述>`、`ci/<简短描述>`；全小写、短横线、不用中文。
+- **分支模型**：`feat/*` / `fix/*` 从 `develop` 拉出，先合 `develop`（只要求 CI 绿，不要求 review）；评审发生在 `develop` → `main`，一次审完全部。急修可从 `main` 拉 `fix/*` 直接对 `main` 开 PR——仍要完整 CI + review，且目标为 `main` 的 PR **必跑全套 e2e**。
+- 长期分支只有 `main`（生产）、`develop`（集成）、`documentation`（文档）、`assets/pr-previews`（预览图床）；合并后分支自动删除。
+- **不建 `test` 分支**：测试文件跟功能代码一起进 `main`；预演用容器环境（`sudo scripts/test-env.sh up sha-<sha>` + SSH 隧道）。
+- Commit 信息：conventional 前缀 + 可选作用域 + **中文说明**，常用前缀 `feat` / `fix` / `chore` / `docs` / `refactor` / `test` / `ci`。示例：
   - `feat(about): 新增「支持我们」区块`
-  - `fix(ci): 打包自检改用归档成员提取，规避 CI 管道 SIGPIPE`
-- 一个 PR 聚焦一个主题，改动尽量小而可回退；分支从 `main` 最新处切出。
-- 提交前留意：`uv` 命令可能重写 `uv.lock` 产生噪音（如镜像 URL 差异）；无意修改锁文件时先还原，别把噪音混进改动。
+  - `fix(ci): PR→main 必跑 e2e`
+- 一个 PR 聚焦一个主题，改动尽量小而可回退；分支生命周期目标 ≤ 1 周。
+- 提交前留意：`uv` 命令可能重写 `uv.lock` 产生噪音（如镜像 URL 差异）；跑测试用 `.venv/bin/python manage.py test` 可避免；无意修改锁文件时先还原。
 
 ## PR 流程与 CI
 
 - 需求与缺陷以 GitHub Issue 管理，使用 `gh` CLI 操作；议题使用五个标准标签：`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`。
-- 流程：切分支开发 → 推送并开 PR（任意 PR 都会触发 CI）→ 评审通过、CI 全绿后合入 `main`。PR 描述里写清动机、改动范围与自测方式。
+- 流程：切分支开发 → 推送并开 PR（`feat/*` / `fix/*` 默认 base=`develop`）→ 评审通过、CI 全绿后合入；`develop` 定期由维护者向 `main` 开一次评审 PR（一次审完全部）。
 - **不要直接推送 `main`**：改动一律走分支 + PR；PR 被合并后若还要继续改，另开分支 / PR。
-- CI 四个必跑 job 加一个发布 job（配置见 [ci.yml](https://github.com/nhyzcms/club-management-website/blob/main/.github/workflows/ci.yml)）：
+- 改文档对 `documentation` 分支开 PR（`main` 上出现 `docs/` 会被 `docs-guard` 拦下）。
+- CI 四道闸（`.github/workflows/ci.yml`）：
 
 | Job | 触发 | 做什么 |
 |---|---|---|
-| `backend` | 任意 PR / push 到 `main` | `uv sync --frozen` → `uv run python manage.py test` |
+| `backend` | push `main` / `develop`、任意 PR | `uv sync --frozen` → `uv run python manage.py test` |
 | `frontend` | 同上 | Node 22 → `npm ci && npm run build` → 断言 SurveyJS 产物存在 |
 | `frontend-test` | 同上 | Node 22 → `npm ci` → `npm test`（Vitest 单元 / 组件测试） |
-| `e2e` | 同上 | 复用 `frontend` 构建产物 → 安装 chromium → `npx playwright test`（自动起独立库与服务） |
-| `release` | **仅** push 到 `main` 且前四个 job 通过 | 打包 `club-<sha>.tar.gz` + `.sha256`，连同 `install.sh` 创建 GitHub Release（附 changelog） |
+| `e2e` | 见下 | 复用 `frontend` 构建产物 → 安装 chromium → `npx playwright test`（自动起独立库与服务） |
+
+`e2e` 的闸门在 **step 层**（job 总会启动并报 success，避免必需检查停在 skipped）：push `main`、push `develop`、PR 带 `ci:full` 标签、**目标为 `main` 的 PR（无条件真跑）**；目标为 `develop` 的 PR 仅在改动涉及 `frontend/` 时真跑。改登录 / 路由 / 上传 / 审核台 / 问卷这类跨页流程时，请给 PR 打 `ci:full`。
 
 CI 没有独立的 `migrate` 步骤：迁移的完整性由测试套件在测试库上自动应用验证。
+
+镜像与部署是另两条工作流：`image.yml` 在 push `main` / `develop` 时构建镜像并推 `ghcr.io`（develop 的镜像供预演环境）；`deploy.yml` 只在 `main` 的 Image 成功后执行 `deploy.sh stage` 登记，真正的切换在夜间窗口内。版本号与 changelog 走 `release.yml`（见[发布流程](https://github.com/nhyzcms/club-management-website/blob/main/RELEASING.md)）。
 
 本地复现 CI 的等价命令：
 
@@ -37,7 +44,7 @@ cd frontend && npm test                                      # frontend-test job
 cd frontend && npx playwright test                           # e2e job（自动起独立库与服务；首次需装浏览器）
 ```
 
-`release` job 产出的包就是生产自动更新所消费的发行物（机制见[部署与运维](Operations)）。
+合并即进入镜像构建；**合并 ≠ 上线**——生产切换在夜间窗口内由 `club-deploy.timer` 完成（机制见[部署与运维](Operations)）。
 
 ## 测试要求
 
@@ -85,5 +92,5 @@ cd frontend && npx playwright test                           # e2e job（自动�
 
 - [快速开始](Getting-Started) —— 环境搭建与常用命令
 - [架构总览](Architecture) —— 后端分层、前端结构与路由
-- [部署与运维](Operations) —— 发布包与自动更新的消费方式
+- [部署与运维](Operations) —— 容器部署、发布与升级、备份与排障
 - [常见问题](FAQ)

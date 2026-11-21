@@ -5,7 +5,7 @@
 ## 系统结构
 
 - **单体 Django 应用**：同一进程对外提供 REST API（Django REST Framework）、Django Admin 管理后台、WebSocket 实时推送（Django Channels），并**直接托管 React 构建产物**——没有独立的前端服务。
-- **生产形态**：Nginx（唯一对外入口）+ Gunicorn（ASGI / UvicornWorker）+ systemd；缺省单 worker + SQLite（开发与生产同款），可选 PostgreSQL + Redis 频道层并提高 worker 数（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0021-postgresql-redis-and-multiworker.md)）。
+- **生产形态**：Nginx（唯一对外入口）+ Docker 容器（容器内 Gunicorn ASGI / UvicornWorker，`network_mode: host`）；缺省单 worker + SQLite（开发与生产同款），可选 PostgreSQL + Redis 频道层并提高 worker 数（[ADR-0021](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0021-postgresql-redis-and-multiworker.md)）。nginx / PostgreSQL / pgbouncer / Redis 留在宿主机。
 - **Redis 依赖是可选的**：不配 Redis 时实时推送使用进程内内存通道层（InMemory Channel Layer），实时连接只在本进程内有效、worker 保持 1（[ADR-0015](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0015-channels-without-redis.md)）；配置 Redis 频道层后可多 worker（SQLite 怕多写者，建议同时切换 PostgreSQL）。
 - **两条 WebSocket**：
   - `/ws/messaging/` —— 须登录；推送评论 / 私信 / 通知（只做「去刷新」提示，数据仍走 HTTP）。
@@ -89,7 +89,7 @@ Django（config.asgi:application）
 - **多端登录与登录保护**：同一账号最多 3 台设备同时保持登录态，第 4 台登录自动顶掉最久未活动的那台；被顶设备收到 `session_superseded` 下线提示。同一账号 10 分钟内成功登录达到 5 次后，新登录会短暂进入保护期。
 - **账号安全中心**：登录方式（密码 / 邮箱 / 安全问题 / 滚动密钥 / 恢复代码）、设备列表与登录记录集中在一页；设备信任只由「在这台设备完成过一次二次验证」写入，新设备登录要过 202 挑战，没有任何二次验证方式的账号本次豁免并提示绑定（见 [ADR-0029](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0029-account-security-center.md)）。
 - **附件与私有媒体**：全站文件统一走附件模型；身份证明等审计材料存放在非公开位置，只能经鉴权接口读取。
-- **自动更新**：与主进程同生命周期的更新守护进程按 Release 自动升级；应用前自动备份数据库，失败自动回滚（见[部署与运维](Operations)）。
+- **发布与升级**：容器 CD——CI 构建镜像 → `deploy.sh stage` 登记 → 夜间窗口内重建容器（apply 前 `pg_dump`、健康检查失败自动回滚）；版本号走 SemVer（`release.yml` + Milestone）。旧更新守护进程已于 2026-11-20 弃用（见[部署与运维](Operations)）。
 
 ## 延伸阅读
 
