@@ -49,13 +49,13 @@ sudo ./scripts/install-docker-host.sh --yes --deploy-key-file /root/deploy.pub
 sudo ./scripts/install-docker-host.sh --yes --cutover sha-<要上线的 sha>
 ```
 
-切流会先 `stop` + `disable` 旧的 `club.service`（旧 unit 与容器抢同一个 unix socket），再拉起容器。旧的裸机安装方式（`scripts/install.sh`）仍保留在仓库，但 Release 已不再产出 tarball；生产现行路径是容器。
+切流会先 `stop` + `disable` 旧的 `club.service`（旧 unit 与容器抢同一个 unix socket），再拉起容器。旧的裸机安装方式（`scripts/install.sh`）仍保留在仓库；每个版本发布时 Release 会附一份 `club-<sha>.tar.gz` + `.sha256`（供裸机 / 离线安装），生产现行路径仍是容器。
 
 **CI 侧 Secrets**：`DEPLOY_HOST` / `DEPLOY_PORT` / `DEPLOY_USER` / `DEPLOY_SSH_KEY` / `DEPLOY_KNOWN_HOSTS`，完整步骤见仓库 `deploy/README.md`。
 
 ## 环境变量要点
 
-配置分三层：**`.env`（进程环境变量）** 管密钥与基础设施，改完需重启；**Django settings** 管代码内默认；**站点策略**（Django Admin 五张领域表：认证 / 频控 / 上传 / 更新 / 内容，存数据库）管运营旋钮，改完即时生效。`.env` 不入库，生产需 `chmod 600`。
+配置分三层：**`.env`（进程环境变量）** 管密钥与基础设施，改完需重启；**Django settings** 管代码内默认；**站点策略**（Django Admin 四张领域表：认证 / 频控 / 上传 / 内容，存数据库）管运营旋钮，改完即时生效。`.env` 不入库，生产需 `chmod 600`。
 
 `.env` 常用项简述：
 
@@ -73,8 +73,8 @@ sudo ./scripts/install-docker-host.sh --yes --cutover sha-<要上线的 sha>
 | `CLUB_DATA_DIR` | 统一数据根：媒体等持久数据的存放位置 | 可选；缺省 = 安装目录（行为不变），如安装目录下的 `data/` |
 | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 站点公钥 | 按需；与 secret 两项都填才启用 |
 | `TURNSTILE_SECRET_KEY` | Turnstile 服务端密钥（保密） | 按需 |
-| `UPDATE_GITHUB_TOKEN` | 旧更新器读 Release 用的 GitHub PAT | **已不用于生产升级**；ghcr 拉取凭据另行配置 |
-| `UPDATE_GITHUB_REPO` | 更新来源仓库 `owner/repo` | 旧更新器字段（已停用） |
+| `UPDATE_GITHUB_TOKEN` | 旧更新器凭据（更新器已删除） | 仅 `install.sh` 的独立安装（拉 Release）沿用；容器部署不读 |
+| `UPDATE_GITHUB_REPO` | 同上，`install.sh` 拉取仓库 `owner/repo` | 同上 |
 | `CLUB_DEPLOY_WINDOW_START` / `CLUB_DEPLOY_WINDOW_END` / `CLUB_DEPLOY_TZ` | 容器切换窗口 | 默认 `01:00` / `03:00` / `Asia/Shanghai` |
 | `CLUB_DEPLOY_KEEP_IMAGES` / `CLUB_DEPLOY_KEEP_DUMPS` | 镜像 / 数据库快照保留份数 | 默认 `3` / `5` |
 
@@ -84,12 +84,14 @@ sudo ./scripts/install-docker-host.sh --yes --cutover sha-<要上线的 sha>
 
 生产升级走**容器 CD**：合并进 `main` → CI → Image 构建并推 `ghcr.io` → Deploy 用 SSH 执行 `deploy.sh stage`（只登记，不切换）→ 服务器 `club-deploy.timer` 在窗口内 `apply`。
 
-- **CI**：四道闸 `backend` / `frontend` / `frontend-test` / `e2e`。`e2e` 在 push `main` / `develop`、目标为 `main` 的 PR、`ci:full` 标签、以及涉前端的 PR→`develop` 时真跑，其余 PR 走 no-op（job 仍报 success，避免必需检查停在 skipped）。
-- **Image**：多阶段构建 + 冒烟（布局守卫 / `migrate` / `/site-policy/` 返回 JSON / SPA 入口含 `id="root"`），推 `sha-<sha>` 与 `:latest`；push `develop` 也构建，供预演环境拉取。
+- **CI**：四道闸 `backend` / `frontend` / `frontend-test` / `e2e`。`e2e` 在 push `main` / `develop`、目标为 `main` 的 PR、`ci:full` 标签、以及涉前端的 PR→`develop` 时真跑，其余 PR 走 no-op（job 仍报 success，避免必需检查停在 skipped）；版本提交另跑 `release` job，把发行包挂到对应 Release。
+- **Image**：多阶段构建 + 冒烟（布局守卫 / `migrate` / `/site-policy/` 返回 JSON / `/changelog/` 内容一致 / SPA 入口含 `id="root"`），推 `sha-<sha>` 与 `:latest`；push `develop` 也构建，供预演环境拉取；手动 dispatch 也推，供发布收尾补镜像。
 - **Deploy**：只在 `main` 的 Image 成功后登记 `sha-<sha>` 到 `run/pending-release`；job 上限 30 分钟（拉 300–500 MB 镜像可能十几分钟）。
 - **apply**（窗口内，默认 `[01:00, 03:00)` Asia/Shanghai）：`pg_dump` 直连 5432（不走 pgbouncer 6432）→ `migrate` → `collectstatic` → 重建容器 → 健康检查（最多 90 秒）；失败自动回滚到上一 tag。
 
-**版本号**遵循 SemVer（唯一真源 `pyproject.toml`）：手动 dispatch `release.yml` 开 `release/vX.Y.Z` PR，评审合并即发布审批；`main` 上版本变化自动打 `vX.Y.Z` tag、建 GitHub Release、给镜像补版本 tag、滚动 Milestone。细则见仓库根 `RELEASING.md`。**发布不等于上线**——切换仍等夜间窗口。
+**版本号**遵循 SemVer（唯一真源 `pyproject.toml`）：手动 dispatch `release.yml` 开 `release/vX.Y.Z` PR，评审合并即发布审批；`main` 上版本变化自动打 `vX.Y.Z` tag、建 GitHub Release、给镜像补版本 tag、滚动 Milestone；`ci.yml` 的 `release` job 再把 `club-<sha>.tar.gz` + `.sha256` 挂到该版本 Release（每个版本一份）。细则见仓库根 `RELEASING.md`。**发布不等于上线**——切换仍等夜间窗口。
+
+**线上版本**：页脚常驻版本号，发版后弹一次更新说明；也可直接 `curl https://<站点>/version/`（`channel=release` 且版本号匹配才是已切换），发行说明在 `/changelog/`。合并发布 PR 后若一条 workflow 都没触发，用 `gh workflow run release.yml --ref main -f finish=1` 补收尾，再 `gh workflow run image.yml --ref main` 补镜像。
 
 **手动操作**：
 
@@ -206,7 +208,7 @@ sudo docker exec club-app python manage.py sweep_survey_uploads --days 14   # �
 - **静态文件 / 图片 404**：重跑 `sudo docker exec club-app python manage.py collectstatic --noinput`；核对静态根、媒体根与 Nginx 的 `/static/`、`/media/` 别名一致；首页白屏先看 `docker logs club-app` 与镜像冒烟（前端产物打包在镜像里，宿主机没有 `frontend/dist`）。
 - **`database is locked`**：SQLite 部署保持单 worker（不要直接调大；需要多 worker 先切 PostgreSQL + Redis）；不要绕过维护旗标手工迁移——更新流程先拦访问再迁移正是为了避免并发写；避免热点写操作同时发生。
 - **WebSocket 连不上 / 约一分钟断一次**：检查 Nginx 是否带 `proxy_http_version 1.1` 与 `Upgrade` / `Connection` 头（80 与 443 两个 server 块都要）、空闲超时是否设为长值（如 7 天）；确认启动脚本是 `UvicornWorker`、单 worker、`config.asgi:application` 写法。页面功能不受影响：评论、私信、通知走 HTTP，只是不实时推送。
-- **全站一直 503（维护页不撤）**：用 `maintenance status` 查看原因；`reason=update` 只可能是旧更新器遗留的旗标（容器部署不写它）——看 `docker logs club-app` 与 `/var/log/club-deploy.log`，用 `deploy.sh now <tag>` / `rollback` 收尾，必要时 `maintenance off`。
+- **全站一直 503（维护页不撤）**：用 `maintenance status` 查看原因；`reason=update` 只可能是旧更新器时代遗留的旗标（更新器已删除，容器部署不写它）——看 `docker logs club-app` 与 `/var/log/club-deploy.log`，用 `deploy.sh now <tag>` / `rollback` 收尾，必要时 `maintenance off`。
 
 更多故障场景（容器升级不生效等）与完整命令清单见[仓库部署文档](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/deployment.md)。
 

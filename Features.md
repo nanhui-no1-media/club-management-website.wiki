@@ -113,7 +113,8 @@
 ## 运维能力
 
 - **容器化部署**：`scripts/install-docker-host.sh` 一次性把裸机改成容器宿主（装 Docker、建 `clubdeploy`、起 `club-deploy.timer`）；应用镜像由 CI 构建，生产机只保留运行时资产与 nginx / 数据库。
-- **发布与升级**：SemVer 版本体系 + 容器 CD——CI 推镜像 → Deploy 登记 → 夜间窗口内重建容器（`pg_dump` → `migrate` → `collectstatic` → 健康检查，失败自动回滚）。旧「GitHub Release + 更新守护进程」已于 2026-11-20 弃用。
+- **发布与升级**：SemVer 版本体系 + 容器 CD——CI 推镜像 → Deploy 登记 → 夜间窗口内重建容器（`pg_dump` → `migrate` → `collectstatic` → 健康检查，失败自动回滚）。旧「GitHub Release + 更新守护进程」已于 2026-11-20 弃用，更新器与「更新策略」页于 2026-11-21 删除。
+- **版本可见**：页脚常驻 `vX.Y.Z`（悬停看提交与构建时间）；发新版后首次访问弹一次「更新了什么」，只列社员可见改动。`/version/`、`/changelog/` 公开可查。
 - **维护页与维护模式**：可手动进入 / 退出维护模式（文件旗标，全站 503）；旧更新器的「维护页实时进度」已随容器化停用——容器切换窗口只有几秒。
 
 ## 相关页面

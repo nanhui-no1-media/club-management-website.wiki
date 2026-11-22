@@ -28,12 +28,13 @@
 | `frontend` | 同上 | Node 22 → `npm ci && npm run build` → 断言 SurveyJS 产物存在 |
 | `frontend-test` | 同上 | Node 22 → `npm ci` → `npm test`（Vitest 单元 / 组件测试） |
 | `e2e` | 见下 | 复用 `frontend` 构建产物 → 安装 chromium → `npx playwright test`（自动起独立库与服务） |
+| `release` | push `main` | 打包 `club-<sha>.tar.gz` + `.sha256`；仅当该提交带 `v*` tag 时挂到对应 Release（每个版本一份） |
 
 `e2e` 的闸门在 **step 层**（job 总会启动并报 success，避免必需检查停在 skipped）：push `main`、push `develop`、PR 带 `ci:full` 标签、**目标为 `main` 的 PR（无条件真跑）**；目标为 `develop` 的 PR 仅在改动涉及 `frontend/` 时真跑。改登录 / 路由 / 上传 / 审核台 / 问卷这类跨页流程时，请给 PR 打 `ci:full`。
 
 CI 没有独立的 `migrate` 步骤：迁移的完整性由测试套件在测试库上自动应用验证。
 
-镜像与部署是另两条工作流：`image.yml` 在 push `main` / `develop` 时构建镜像并推 `ghcr.io`（develop 的镜像供预演环境）；`deploy.yml` 只在 `main` 的 Image 成功后执行 `deploy.sh stage` 登记，真正的切换在夜间窗口内。版本号与 changelog 走 `release.yml`（见[发布流程](https://github.com/nhyzcms/club-management-website/blob/main/RELEASING.md)）。
+镜像与部署是另两条工作流：`image.yml` 在 push `main` / `develop` 或手动 dispatch 时构建镜像并推 `ghcr.io`（develop 的镜像供预演环境；dispatch 也推，供发布收尾补镜像）；`deploy.yml` 只在 `main` 的 Image 成功后执行 `deploy.sh stage` 登记，真正的切换在夜间窗口内。版本与发行说明走 `release.yml`（线上可查 `/version/`、`/changelog/`；合并后没触发 workflow 时用 `-f finish=1` 补收尾，见[发布流程](https://github.com/nhyzcms/club-management-website/blob/main/RELEASING.md)）。
 
 本地复现 CI 的等价命令：
 
