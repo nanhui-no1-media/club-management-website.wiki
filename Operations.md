@@ -91,7 +91,7 @@ sudo ./scripts/install-docker-host.sh --yes --cutover sha-<要上线的 sha>
 
 **版本号**遵循 SemVer（唯一真源 `pyproject.toml`）：手动 dispatch `release.yml` 开 `release/vX.Y.Z` PR，评审合并即发布审批；`main` 上版本变化自动打 `vX.Y.Z` tag、建 GitHub Release、给镜像补版本 tag、滚动 Milestone；`ci.yml` 的 `release` job 再把 `club-<sha>.tar.gz` + `.sha256` 挂到该版本 Release（每个版本一份）。细则见仓库根 `RELEASING.md`。**发布不等于上线**——切换仍等夜间窗口。
 
-**线上版本**：页脚常驻版本号，发版后弹一次更新说明；也可直接 `curl https://<站点>/version/`（`channel=release` 且版本号匹配才是已切换），发行说明在 `/changelog/`。合并发布 PR 后若一条 workflow 都没触发，用 `gh workflow run release.yml --ref main -f finish=1` 补收尾，再 `gh workflow run image.yml --ref main` 补镜像。
+**线上版本**：页脚常驻版本号（发布版 `vX.Y.Z`，开发版 `vX.Y.Z+距 tag 提交数`），发版后弹一次更新说明；也可直接 `curl https://<站点>/version/`——比对 `base_version` 与刚发布的版本即可判断是否已切换（发布之后 `main` 上还有 hotfix / 回流，线上常是 `channel=dev`，别拿它当「未切换」），发行说明在 `/changelog/`。合并发布 PR 后若一条 workflow 都没触发，用 `gh workflow run release.yml --ref main -f finish=1` 补收尾，再 `gh workflow run image.yml --ref main` 补镜像。
 
 **手动操作**：
 
