@@ -110,6 +110,10 @@
 
 下一步：见[功能一览](Features)。
 
+## 浏览器太旧、页面打不开怎么办？
+
+站点前端需要较新的浏览器（Chrome / Edge / Safari 近几年的版本）。如果看到「浏览器过旧 / 请更换浏览器」的提示，可以点提示下方的**「仍然进入精简版」**进入 `/legacy/`：这是服务端直出的只读版，能看新闻、活动、教程与关于页，排版从简，不能登录或互动。条件允许时仍建议换用新版浏览器（或手机自带浏览器 / Chrome）访问完整站点。
+
 ## 延伸阅读
 
 - 仓库内指南：[访问控制](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/access-control.md) · [身份认证](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/certification.md) · [安全验证](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/security-verification.md) · [审核系统](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/moderation.md) · [问卷系统](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/guides/surveys.md)
