@@ -5,9 +5,9 @@
 ## 分支与 Commit 约定
 
 - 分支命名：`feat/<简短描述>`、`fix/<简短描述>`、`chore/<简短描述>`、`docs/<简短描述>`、`ci/<简短描述>`；全小写、短横线、不用中文。
-- **分支模型**：`feat/*` / `fix/*` 从 `develop` 拉出，先合 `develop`（只要求 CI 绿，不要求 review）；评审发生在 `develop` → `main`，一次审完全部。急修可从 `main` 拉 `fix/*` 直接对 `main` 开 PR——仍要完整 CI + review，且目标为 `main` 的 PR **必跑全套 e2e**。
-- 长期分支只有 `main`（生产）、`develop`（集成）、`documentation`（文档）、`assets/pr-previews`（预览图床）；合并后分支自动删除。
-- **不建 `test` 分支**：测试文件跟功能代码一起进 `main`；预演用容器环境（`sudo scripts/test-env.sh up sha-<sha>` + SSH 隧道）。
+- **分支模型**：`feat/*` / `fix/*` 从 `develop` 拉出，先合 `develop`（只要求 CI 绿，不要求 review）；评审发生在发布 PR（`release/*` → `main`），一次审完全部。急修从 `main` 拉 `hotfix/*` 直接对 `main` 开 PR——仍要完整 CI + review，且目标为 `main` 的 PR **必跑全套 e2e**；合完回流 `develop`（自动开 PR）。
+- 长期分支只有 `main`（生产）、`develop`（集成）、`documentation`（文档）、`assets/pr-previews`（预览图床）、`test-env`（预演环境部署分支，只放 `deploy/test/`）；合并后短命分支自动删除。
+- **测试代码不单独开分支**：测试文件跟功能代码一起进 `main`——只活在分支上的测试会让 `main` 的 CI 跑空集并报绿。**`test-env` 是部署分支**，不承载业务代码或测试代码：push `develop` 后 `test-env.yml` 自动合并、构建并部署预演环境。
 - Commit 信息：conventional 前缀 + 可选作用域 + **中文说明**，常用前缀 `feat` / `fix` / `chore` / `docs` / `refactor` / `test` / `ci`。示例：
   - `feat(about): 新增「支持我们」区块`
   - `fix(ci): PR→main 必跑 e2e`
@@ -17,24 +17,25 @@
 ## PR 流程与 CI
 
 - 需求与缺陷以 GitHub Issue 管理，使用 `gh` CLI 操作；议题使用五个标准标签：`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`。
-- 流程：切分支开发 → 推送并开 PR（`feat/*` / `fix/*` 默认 base=`develop`）→ 评审通过、CI 全绿后合入；`develop` 定期由维护者向 `main` 开一次评审 PR（一次审完全部）。
+- 流程：切分支开发 → 推送并开 PR（`feat/*` / `fix/*` 默认 base=`develop`）→ 评审通过、CI 全绿后合入；发布时从 `develop` 切 `release/vX.Y.Z` 对 `main` 开 PR，评审合并即发布审批。
 - **不要直接推送 `main`**：改动一律走分支 + PR；PR 被合并后若还要继续改，另开分支 / PR。
 - 改文档对 `documentation` 分支开 PR（`main` 上出现 `docs/` 会被 `docs-guard` 拦下）。
-- CI 四道闸（`.github/workflows/ci.yml`）：
+- CI 检查（`.github/workflows/ci.yml`）：
 
 | Job | 触发 | 做什么 |
 |---|---|---|
+| `source-guard` | 目标为 `main` 的 PR | 只放行 `release/*` / `hotfix/*` 来源；其余分支直接 fail |
 | `backend` | push `main` / `develop`、任意 PR | `uv sync --frozen` → `uv run python manage.py test` |
 | `frontend` | 同上 | Node 22 → `npm ci && npm run build` → 断言 SurveyJS 产物存在 |
 | `frontend-test` | 同上 | Node 22 → `npm ci` → `npm test`（Vitest 单元 / 组件测试） |
 | `e2e` | 见下 | 复用 `frontend` 构建产物 → 安装 chromium → `npx playwright test`（自动起独立库与服务） |
 | `release` | push `main` | 打包 `club-<sha>.tar.gz` + `.sha256`；仅当该提交带 `v*` tag 时挂到对应 Release（每个版本一份） |
 
-`e2e` 的闸门在 **step 层**（job 总会启动并报 success，避免必需检查停在 skipped）：push `main`、push `develop`、PR 带 `ci:full` 标签、**目标为 `main` 的 PR（无条件真跑）**；目标为 `develop` 的 PR 仅在改动涉及 `frontend/` 时真跑。改登录 / 路由 / 上传 / 审核台 / 问卷这类跨页流程时，请给 PR 打 `ci:full`。
+`e2e` 的闸门在 **step 层**（job 总会启动并报 success，避免必需检查停在 skipped）：**只有 PR→`main` 与 push `main` 真跑**；其余（PR→`develop`、push `develop`、`ci:full` 标签）一律 no-op（约 8 秒仍报 success）——develop 的集成验证交给预演环境，不再每次推 develop 都烧一遍浏览器全量。
 
 CI 没有独立的 `migrate` 步骤：迁移的完整性由测试套件在测试库上自动应用验证。
 
-镜像与部署是另两条工作流：`image.yml` 在 push `main` / `develop` 或手动 dispatch 时构建镜像并推 `ghcr.io`（develop 的镜像供预演环境；dispatch 也推，供发布收尾补镜像）；`deploy.yml` 只在 `main` 的 Image 成功后执行 `deploy.sh stage` 登记，真正的切换在夜间窗口内。版本与发行说明走 `release.yml`（线上可查 `/version/`、`/changelog/`；合并后没触发 workflow 时用 `-f finish=1` 补收尾，见[发布流程](https://github.com/nhyzcms/club-management-website/blob/main/RELEASING.md)）。
+镜像与部署是另两条工作流：`image.yml` 在 push `main` / `develop` 或手动 dispatch 时构建镜像并推 `ghcr.io`（develop 的镜像供预演环境；dispatch 也推，供发布收尾补镜像）；`deploy.yml` 只在 `main` 的 Image 成功后执行 `deploy.sh stage` 登记，真正的切换在夜间窗口内；`test-env.yml` 在 push `develop` 时自动更新 `test-env` 分支、构建 `:test-<sha12>` 并部署预演环境（默认关闭，仓库变量 `TEST_ENV_ENABLED=true` 才跑）。版本与发行说明走 `release.yml`（线上可查 `/version/`、`/changelog/`；合并后没触发 workflow 时用 `-f finish=1` 补收尾，见[发布流程](https://github.com/nhyzcms/club-management-website/blob/main/RELEASING.md)），版本 Release 另附 `club-<version>-debug.tar.gz` 调试包（源码 + 便携 test 编排）。
 
 本地复现 CI 的等价命令：
 
@@ -61,7 +62,7 @@ cd frontend && npx playwright test                           # e2e job（自动�
 - 生产构建 `npm run build`：webpack 打包 → 拷贝 SurveyJS 静态文件 → 运行两个产物断言脚本（缺文件即构建失败）。升级 `survey-*` / Chart.js 后必须重跑 `npm run copy-surveyjs`。
 - 构建报内存不足（`ERR_WORKER_OUT_OF_MEMORY`）时加大 Node 堆重试：`NODE_OPTIONS="--max-old-space-size=4096" npm run build`——这是机器内存压力，不是代码问题。
 - 开发服务器默认 3000 端口，将后端前缀代理到 `http://localhost:8000`；前端没有 `process.env` 注入，环境差异靠相对路径 + 代理抹平。
-- **新增后端 API 前缀要两处同步登记**：`config/urls.py` 的 catch-all 排除清单与 `frontend/webpack.config.js` 的 `devServer.proxy`——漏一处，开发态请求会被 SPA 或 dev server 吞掉。
+- **新增后端 API 前缀的登记点**：在 `config/urls.py` 挂载（SPA 入口之前），并在 `frontend/webpack.config.js` 的 `devServer.proxy` 登记——漏后者，开发态请求会被 dev server 吞掉（生产已无 catch-all，不会被 SPA 截走）。站内一级页面另需加入 `SPA_PATH_PREFIXES` 白名单。
 - `frontend/dist/` 不入库、由 Django 托管；全新 clone 缺产物属正常现象，先 `npm run build` 再验收页面。
 
 ## 权限词汇约定

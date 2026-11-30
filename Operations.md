@@ -84,12 +84,12 @@ sudo ./scripts/install-docker-host.sh --yes --cutover sha-<要上线的 sha>
 
 生产升级走**容器 CD**：合并进 `main` → CI → Image 构建并推 `ghcr.io` → Deploy 用 SSH 执行 `deploy.sh stage`（只登记，不切换）→ 服务器 `club-deploy.timer` 在窗口内 `apply`。
 
-- **CI**：四道闸 `backend` / `frontend` / `frontend-test` / `e2e`。`e2e` 在 push `main` / `develop`、目标为 `main` 的 PR、`ci:full` 标签、以及涉前端的 PR→`develop` 时真跑，其余 PR 走 no-op（job 仍报 success，避免必需检查停在 skipped）；版本提交另跑 `release` job，把发行包挂到对应 Release。
+- **CI**：`source-guard`（`main` 只收 `release/*` / `hotfix/*` 来源）+ 四道测试闸 `backend` / `frontend` / `frontend-test` / `e2e`。`e2e` **只在 PR→`main` 与 push `main` 真跑**；其余（PR→`develop`、push `develop`、`ci:full` 标签）走 no-op（job 仍报 success，避免必需检查停在 skipped）——develop 的集成验证交给预演环境。版本提交另跑 `release` job，把发行包挂到对应 Release。
 - **Image**：多阶段构建 + 冒烟（布局守卫 / `migrate` / `/site-policy/` 返回 JSON / `/changelog/` 内容一致 / SPA 入口含 `id="root"`），推 `sha-<sha>` 与 `:latest`；push `develop` 也构建，供预演环境拉取；手动 dispatch 也推，供发布收尾补镜像。
 - **Deploy**：只在 `main` 的 Image 成功后登记 `sha-<sha>` 到 `run/pending-release`；job 上限 30 分钟（拉 300–500 MB 镜像可能十几分钟）。
 - **apply**（窗口内，默认 `[01:00, 03:00)` Asia/Shanghai）：`pg_dump` 直连 5432（不走 pgbouncer 6432）→ `migrate` → `collectstatic` → 重建容器 → 健康检查（最多 90 秒）；失败自动回滚到上一 tag。
 
-**版本号**遵循 SemVer（唯一真源 `pyproject.toml`）：手动 dispatch `release.yml` 开 `release/vX.Y.Z` PR，评审合并即发布审批；`main` 上版本变化自动打 `vX.Y.Z` tag、建 GitHub Release、给镜像补版本 tag、滚动 Milestone；`ci.yml` 的 `release` job 再把 `club-<sha>.tar.gz` + `.sha256` 挂到该版本 Release（每个版本一份）。细则见仓库根 `RELEASING.md`。**发布不等于上线**——切换仍等夜间窗口。
+**版本号**遵循 SemVer（唯一真源 `pyproject.toml`）：手动 dispatch `release.yml` 开 `release/vX.Y.Z` PR，评审合并即发布审批；`main` 上版本变化自动打 `vX.Y.Z` tag、建 GitHub Release、给镜像补版本 tag、滚动 Milestone；`ci.yml` 的 `release` job 再把 `club-<sha>.tar.gz` + `.sha256` 挂到该版本 Release（每个版本一份），`release.yml` 另附 `club-<version>-debug.tar.gz` 调试包（源码 + 便携 test 编排）。细则见仓库根 `RELEASING.md`。**发布不等于上线**——切换仍等夜间窗口。
 
 **线上版本**：页脚常驻版本号（发布版 `vX.Y.Z`，开发版 `vX.Y.Z+距 tag 提交数`），发版后弹一次更新说明；也可直接 `curl https://<站点>/version/`——比对 `base_version` 与刚发布的版本即可判断是否已切换（发布之后 `main` 上还有 hotfix / 回流，线上常是 `channel=dev`，别拿它当「未切换」），发行说明在 `/changelog/`。合并发布 PR 后若一条 workflow 都没触发，用 `gh workflow run release.yml --ref main -f finish=1` 补收尾，再 `gh workflow run image.yml --ref main` 补镜像。
 
@@ -104,7 +104,7 @@ sudo -u clubdeploy /opt/club/scripts/deploy.sh rollback          # 回上一版�
 
 改 `.env` 后必须重建容器（`deploy.sh now <当前 tag>`）；`docker restart` 不够——compose 的 `env_file` 只在创建时读取。
 
-**预演环境**：`sudo scripts/test-env.sh {init|up <tag>|down|reset --yes|status|logs}`，跑 `develop` 的镜像，独立库 `club_test` / Redis db 1 / `/opt/club-test/*`，只绑 `127.0.0.1:8080`，由维护者在服务器上建隧道后访问（依赖服务器登录方式，见仓库 `deploy/README.md`）。
+**预演环境（test）**：**自动跟 `develop`**——push `develop` 后 `test-env.yml` 把 `develop` 合并进长期部署分支 `test-env`、构建 `:test-<sha12>` 镜像并部署（默认关闭，仓库变量 `TEST_ENV_ENABLED=true` 才跑）。整套栈（应用 + PostgreSQL + Redis）在独立 compose 项目 `club-test` 里，只发布 `52603`，不经过 nginx，也不碰宿主机的 PG / Redis；数据在 `/opt/club-test/`。`DEBUG=1` + 整站 HTTP Basic（`TEST_BASIC_AUTH_USER` / `TEST_BASIC_AUTH_PASSWORD`，凭据只在服务器 `.env`；`/healthz/` 豁免），页面顶部常驻 **TEST 横幅**。服务器命令：`sudo -u clubdeploy /opt/club-test/scripts/deploy.sh {status|logs|deploy test-<sha12>|down}`；部署失败自动回滚到 `.last-good`。首次搭建与冲突处理见 `test-env` 分支的 `deploy/test/README.md`。
 
 ## 备份与恢复要点
 
@@ -132,12 +132,13 @@ tar -czf backups/data-$(date +%Y%m%d).tar.gz data/media data/private_media   # �
 
 建议保留最近 7–30 天版本并同步到对象存储或 NAS；`deploy.sh` 每次 apply 前自动 `pg_dump` 到 `backups/db/`，保留 5 份（`CLUB_DEPLOY_KEEP_DUMPS`）。
 
-恢复要点：**数据库** —— 先 `sudo docker stop club-app`，清残留 `-journal` / `-wal` / `-shm`（SQLite）或用 `psql -f`（PostgreSQL）导入，再启动；**媒体** —— 解包归档到对应位置；**代码** —— 用 `deploy.sh rollback` 或 `deploy.sh now sha-<旧sha>`，不要手工改容器内文件。恢复后核对 `deploy.sh status` 与关键页面（首页、`/admin/`、登录后 WebSocket 握手）。
+恢复要点：**数据库** —— 先 `sudo docker stop club-app`，清残留 `-journal` / `-wal` / `-shm`（SQLite）或用 `psql -f`（PostgreSQL）导入，再启动；**媒体** —— 解包归档到对应位置；**代码** —— 用 `deploy.sh rollback` 或 `deploy.sh now sha-<旧sha>`，不要手工改容器内文件。恢复后核对 `deploy.sh status`、`/healthz/` 与关键页面（首页、`/admin/`、登录后 WebSocket 握手）。
 
 ## 日常服务管理
 
 ```bash
 sudo -u clubdeploy /opt/club/scripts/deploy.sh status   # 当前版本 / 窗口 / 容器健康
+curl -fsS https://<站点>/healthz/                        # 进程探活：只回 {"status":"ok"}，不查库
 sudo docker ps --filter name=club-app                    # 容器状态
 sudo docker logs -f club-app                             # 跟应用日志
 sudo docker exec -it club-app sh                         # 容器内排障（镜像里没有 ps）
