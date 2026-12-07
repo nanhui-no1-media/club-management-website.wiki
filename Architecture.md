@@ -33,7 +33,7 @@ Django（config.asgi:application）
 
 要点：
 
-- **中间件链**（顺序即行为）：Basic 闸门（仅 test 环境，生产 no-op）→ 维护拦截（旗标文件；开启时全站 503，且不触达数据库与会话）→ Django 标准件（安全 / 会话 / CSRF / 认证等）→ 强制改密闸门 → 身份有效期惰性执行（响应后，按会话节流）→ 统一设备令牌（请求阶段挂 `device_token`、响应种 HttpOnly Cookie）→ 多端会话（最多 3 台设备；被顶设备收到下线提示）→ 登录保护与限流 → TUS 请求头格式闸门 → TUS 大文件上传的请求头解析。
+- **中间件链**（顺序即行为）：Basic 闸门（仅 test 环境，生产 no-op）→ 维护拦截（旗标文件；开启时全站 503，且不触达数据库与会话）→ `/admin/` IP 白名单 → 429 HTML 说明页 → Django 标准件（安全 / 会话 / CSRF / 认证等）→ 强制改密闸门 → 身份有效期惰性执行（响应后，按会话节流）→ 统一设备令牌（请求阶段挂 `device_token`、响应种 HttpOnly Cookie）→ 风控封禁 → 多端会话（最多 3 台设备；被顶设备收到下线提示）→ 登录保护与限流 → 未登录 XHR 401 JSON 改写 → TUS 请求头格式闸门 → TUS 大文件上传的请求头解析。
 - **HTTP 是事实源**：页面数据一律通过 HTTP 读写；WebSocket 只负责「有新消息，去刷新」的提示，断线不影响任何功能。
 - **前端 hash 路由**：站内地址形如 `/#/news`、`/#/reviews`；服务端只认 `/`、`/index`、`/index.html` 三个入口，`SPA_PATH_PREFIXES` 白名单把 `/news/123` 这类干净链接 302 到 `/#/news/123`，白名单之外返回 404（没有 catch-all）。
 - **维护模式**：更新与排障时用旗标把全站切入「维护中」（全站 503，且不触达数据库），更新结束自动撤下。
@@ -44,7 +44,7 @@ Django（config.asgi:application）
 |---|---|
 | `accounts` | 账号、登录与会话、身份认证、社员身份编号、安全验证、资料与头像 |
 | `activities` | 活动（众议 / 征集 / 展示 / 调研）与问卷 |
-| `events` | 活动壳 + 形态模块（明信片互寄）；通用活动 CRUD 已下线 |
+| `events` | 活动壳 + 形态模块（明信片互寄、跑操点歌）；通用活动 CRUD 已下线 |
 | `about` | 关于页与站点静态区块内容 |
 | `announcements` | 全站弹窗公告（原件保真渲染、受众、已读台账） |
 | `attachments` | 全站统一附件与上传（大文件走 TUS 断点续传） |
@@ -91,7 +91,8 @@ Django（config.asgi:application）
 - **安全验证（Step-up）**：修改密码、换绑邮箱、管理安全问题、注销账号等敏感操作前需**本人确认**（动态口令 / 邮箱验证码 / 安全问题 / 恢复代码，按操作与账号可用性过滤；与「认证」正交）；通过后 10 分钟内同作用域免复验。
 - **通知外发投递**：站内通知「落库 + 实时推送」走快路径；外发（邮件）默认**异步**——进程内队列 + 守护线程，失败自动退避重试、重启由扫描补投，不新增常驻进程（可设开关回退同步；见 [ADR-0024](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0024-async-notification-delivery.md)）。
 - **多端登录与登录保护**：同一账号最多 3 台设备同时保持登录态，第 4 台登录自动顶掉最久未活动的那台；被顶设备收到 `session_superseded` 下线提示。同一账号 10 分钟内成功登录达到 5 次后，新登录会短暂进入保护期。
-- **账号安全中心**：登录方式（密码 / 邮箱 / 安全问题 / 滚动密钥 / 恢复代码）、设备列表与登录记录集中在一页；设备信任只由「在这台设备完成过一次二次验证」写入，新设备登录要过 202 挑战，没有任何二次验证方式的账号本次豁免并提示绑定（见 [ADR-0029](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0029-account-security-center.md)）。
+- **账号安全中心**：登录方式（密码 / 邮箱 / 安全问题 / 滚动密钥 / 恢复代码）、设备列表与登录记录集中在一页；设备信任只由「在这台设备完成过一次二次验证」写入，新设备登录要过 202 挑战，没有任何二次验证方式的账号本次豁免并提示绑定（见 [ADR-0029](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0029-account-security-center.md)）。后台可「封禁该设备」（立即下线、禁止再登录）。
+- **风控封禁**：R1 扫描敏感路径 / R2 404 洪水 / R3 登录撞库三条规则自动封 IP 网段（IPv4 `/32`、IPv6 `/64`），默认即拦；登录用户与 `/auth/` `/admin/` 等入口永不被封，缓存故障放行。`RISK_BAN=0` 是应急总闸，R2 可在「频控策略」单独关；解封走后台动作或 `manage.py lift_ban`（都会清缓存）。
 - **附件与私有媒体**：全站文件统一走附件模型；身份证明等审计材料存放在非公开位置，只能经鉴权接口读取。
 - **发布与升级**：容器 CD——CI 构建镜像 → `deploy.sh stage` 登记 → 夜间窗口内重建容器（apply 前 `pg_dump`、健康检查失败自动回滚）；版本号走 SemVer（`release.yml` + Milestone），版本 Release 附一份 `club-<sha>.tar.gz`。旧更新守护进程已于 2026-11-20 弃用、2026-11-21 删除（见[部署与运维](Operations)）。
 

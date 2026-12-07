@@ -69,6 +69,8 @@ sudo ./scripts/install-docker-host.sh --yes --cutover sha-<要上线的 sha>
 | `EMAIL_HOST_PASSWORD` | 邮箱的 **SMTP 授权码**（不是登录密码） | 配了账号就必填 |
 | `NOTIFICATIONS_DELIVERY_ASYNC` | 通知外发投递模式 | 默认异步（不阻塞请求、失败自动重试）；设 `0` 回退同步投递 |
 | `LOGIN_CHALLENGE` | 陌生设备二次验证开关 | 默认开启；线上异常可设 `0` 应急关闭挑战（设备与登录记录照常写入） |
+| `RISK_BAN` | 风控封禁总开关 | 默认 `1` 即拦；线上异常可设 `0` 应急停用（中间件整体跳过），改完需重建容器 |
+| `ADMIN_ALLOWED_IPS` | `/admin/` 来源 IP 白名单，逗号分隔 | 空 = 不限制；配置后非名单来源一律 404 |
 | `IP2REGION_DB` | 离线 IP 库路径 | 可选；默认安装目录下 `data/ip2region_v4.xdb`，缺失时登录记录只记 IP、不显示城市 |
 | `CLUB_DATA_DIR` | 统一数据根：媒体等持久数据的存放位置 | 可选；缺省 = 安装目录（行为不变），如安装目录下的 `data/` |
 | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 站点公钥 | 按需；与 secret 两项都填才启用 |
@@ -86,7 +88,7 @@ sudo ./scripts/install-docker-host.sh --yes --cutover sha-<要上线的 sha>
 
 - **CI**：`source-guard`（`main` 只收 `release/*` / `hotfix/*` 来源）+ 四道测试闸 `backend` / `frontend` / `frontend-test` / `e2e`。`e2e` **只在 PR→`main` 与 push `main` 真跑**；其余（PR→`develop`、push `develop`、`ci:full` 标签）走 no-op（job 仍报 success，避免必需检查停在 skipped）——develop 的集成验证交给预演环境。版本提交另跑 `release` job，把发行包挂到对应 Release。
 - **Image**：多阶段构建 + 冒烟（布局守卫 / `migrate` / `/site-policy/` 返回 JSON / `/changelog/` 内容一致 / SPA 入口含 `id="root"`），推 `sha-<sha>` 与 `:latest`；push `develop` 也构建，供预演环境拉取；手动 dispatch 也推，供发布收尾补镜像。
-- **Deploy**：只在 `main` 的 Image 成功后登记 `sha-<sha>` 到 `run/pending-release`；job 上限 30 分钟（拉 300–500 MB 镜像可能十几分钟）。
+- **Deploy**：只在 `main` 的 Image 成功后登记 `sha-<sha>` 到 `run/pending-release`；job 上限 30 分钟（拉 300–500 MB 镜像可能十几分钟）。`ensure_image` 对单次拉取限时 20 分钟、最多重试 3 次（15s → 30s 退避）——GHCR 层在国内链路会中途断流，一次失败不代表镜像坏了。
 - **apply**（窗口内，默认 `[01:00, 03:00)` Asia/Shanghai）：`pg_dump` 直连 5432（不走 pgbouncer 6432）→ `migrate` → `collectstatic` → 重建容器 → 健康检查（最多 90 秒）；失败自动回滚到上一 tag。
 
 **版本号**遵循 SemVer（唯一真源 `pyproject.toml`）：手动 dispatch `release.yml` 开 `release/vX.Y.Z` PR，评审合并即发布审批；`main` 上版本变化自动打 `vX.Y.Z` tag、建 GitHub Release、给镜像补版本 tag、滚动 Milestone；`ci.yml` 的 `release` job 再把 `club-<sha>.tar.gz` + `.sha256` 挂到该版本 Release（每个版本一份），`release.yml` 另附 `club-<version>-debug.tar.gz` 调试包（源码 + 便携 test 编排）。细则见仓库根 `RELEASING.md`。**发布不等于上线**——切换仍等夜间窗口。
@@ -104,7 +106,7 @@ sudo -u clubdeploy /opt/club/scripts/deploy.sh rollback          # 回上一版�
 
 改 `.env` 后必须重建容器（`deploy.sh now <当前 tag>`）；`docker restart` 不够——compose 的 `env_file` 只在创建时读取。
 
-**预演环境（test）**：**自动跟 `develop`**——push `develop` 后 `test-env.yml` 把 `develop` 合并进长期部署分支 `test-env`、构建 `:test-<sha12>` 镜像并部署（默认关闭，仓库变量 `TEST_ENV_ENABLED=true` 才跑）。整套栈（应用 + PostgreSQL + Redis）在独立 compose 项目 `club-test` 里，只发布 `52603`，不经过 nginx，也不碰宿主机的 PG / Redis；数据在 `/opt/club-test/`。`DEBUG=1` + 整站 HTTP Basic（`TEST_BASIC_AUTH_USER` / `TEST_BASIC_AUTH_PASSWORD`，凭据只在服务器 `.env`；`/healthz/` 豁免），页面顶部常驻 **TEST 横幅**。服务器命令：`sudo -u clubdeploy /opt/club-test/scripts/deploy.sh {status|logs|deploy test-<sha12>|down}`；部署失败自动回滚到 `.last-good`。首次搭建与冲突处理见 `test-env` 分支的 `deploy/test/README.md`。
+**预演环境（test）**：**自动跟 `develop`**——push `develop` 后 `test-env.yml` 把 `develop` 合并进长期部署分支 `test-env`、构建 `:test-<sha12>` 镜像并部署（默认关闭，仓库变量 `TEST_ENV_ENABLED=true` 才跑）。应用 + PostgreSQL 在独立 compose 项目 `club-test` 里，只发布 `52603`，不经过 nginx；**Redis 复用宿主机同一实例的 DB 1**（生产 DB 0，经 `host.docker.internal` 访问，宿主机 Redis 需放开 Docker 网关 `172.17.0.1`，只绑回环时容器连不上）；数据在独立的测试数据目录。`DEBUG=1` + 整站 HTTP Basic（`TEST_BASIC_AUTH_USER` / `TEST_BASIC_AUTH_PASSWORD`，凭据只在服务器环境文件；`/healthz/` 豁免；首次通过后种 30 天签名 Cookie `club_test_gate`），页面顶部常驻 **TEST 横幅**，三个 Cookie 名带 `test_` 前缀以隔离同主机名下的生产。服务器命令：`sudo -u clubdeploy /opt/club-test/scripts/deploy.sh {status|logs|deploy test-<sha12>|down}`；部署失败自动回滚到 `.last-good`。首次搭建与冲突处理见 `test-env` 分支的 `deploy/test/README.md`。
 
 ## 备份与恢复要点
 
@@ -192,7 +194,18 @@ sudo docker exec club-app python manage.py hard_delete_account <用户名或id> 
 sudo docker exec club-app python manage.py hard_delete_account <用户名或id> --mode purge --reason "垃圾账号" --yes
 ```
 
-`keep`（默认）保留内容并匿名化到墓碑账号，`purge` 连内容一起删；`--yes` 必填。每次执行写 `AccountDeletionLog`，不会删除社员名册行，也不能删最后一个可用超级管理员。
+`keep`（默认）保留内容并匿名化到墓碑账号，`purge` 连内容一起删；`--yes` 必填。每次执行写结构化日志（`hard_delete`，不再落审计表），不会删除社员名册行，也不能删最后一个可用超级管理员。
+
+风控封禁（后台「账户 → 风控封禁」之外的服务器侧应急通道；两个入口都会清缓存）：
+
+```bash
+sudo docker exec club-app python manage.py risk_report              # 最近 7 天：请求 / 404 占比 / 扫描命中 / 封了哪些网段
+sudo docker exec club-app python manage.py risk_report --days 3
+sudo docker exec club-app python manage.py lift_ban 203.0.113.7     # 解除单个 IP（自动补 /32；IPv6 补 /64）
+sudo docker exec club-app python manage.py lift_ban all             # 解除全部
+```
+
+`RISK_BAN=0` 是应急总闸（改 `.env` 后需重建容器）；R2（404 洪水）可在「频控策略」单独关掉，R1/R3 继续生效。
 
 问卷附件回收（问卷文件题为匿名上传，落台账；默认只预演，确认后加 `--apply`）：
 
