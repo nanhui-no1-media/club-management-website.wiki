@@ -87,7 +87,7 @@ sudo ./scripts/install-docker-host.sh --yes --cutover sha-<要上线的 sha>
 生产升级走**容器 CD**：合并进 `main` → CI → Image 构建并推 `ghcr.io` → Deploy 用 SSH 执行 `deploy.sh stage`（只登记，不切换）→ 服务器 `club-deploy.timer` 在窗口内 `apply`。
 
 - **CI**：`source-guard`（`main` 只收 `release/*` / `hotfix/*` 来源）+ 四道测试闸 `backend` / `frontend` / `frontend-test` / `e2e`。`e2e` **只在 PR→`main` 与 push `main` 真跑**；其余（PR→`develop`、push `develop`、`ci:full` 标签）走 no-op（job 仍报 success，避免必需检查停在 skipped）——develop 的集成验证交给预演环境。版本提交另跑 `release` job，把发行包挂到对应 Release。
-- **Image**：多阶段构建 + 冒烟（布局守卫 / `migrate` / `/site-policy/` 返回 JSON / `/changelog/` 内容一致 / SPA 入口含 `id="root"`），推 `sha-<sha>` 与 `:latest`；push `develop` 也构建，供预演环境拉取；手动 dispatch 也推，供发布收尾补镜像。
+- **Image**：多阶段构建 + 冒烟（布局守卫 / `migrate` / `/site-policy/` 返回 JSON / `/changelog/` 内容一致 / `/changelog/history/` 形状与首条版本 / SPA 入口含 `id="root"`），推 `sha-<sha>` 与 `:latest`；push `develop` 也构建，供预演环境拉取；手动 dispatch 也推，供发布收尾补镜像。
 - **Deploy**：只在 `main` 的 Image 成功后登记 `sha-<sha>` 到 `run/pending-release`；job 上限 30 分钟（拉 300–500 MB 镜像可能十几分钟）。`ensure_image` 对单次拉取限时 20 分钟、最多重试 3 次（15s → 30s 退避）——GHCR 层在国内链路会中途断流，一次失败不代表镜像坏了。
 - **apply**（窗口内，默认 `[01:00, 03:00)` Asia/Shanghai）：`pg_dump` 直连 5432（不走 pgbouncer 6432）→ `migrate` → `collectstatic` → 重建容器 → 健康检查（最多 90 秒）；失败自动回滚到上一 tag。
 
@@ -106,7 +106,7 @@ sudo -u clubdeploy /opt/club/scripts/deploy.sh rollback          # 回上一版�
 
 改 `.env` 后必须重建容器（`deploy.sh now <当前 tag>`）；`docker restart` 不够——compose 的 `env_file` 只在创建时读取。
 
-**预演环境（test）**：**自动跟 `develop`**——push `develop` 后 `test-env.yml` 把 `develop` 合并进长期部署分支 `test-env`、构建 `:test-<sha12>` 镜像并部署（默认关闭，仓库变量 `TEST_ENV_ENABLED=true` 才跑）。应用 + PostgreSQL 在独立 compose 项目 `club-test` 里，只发布 `52603`，不经过 nginx；**Redis 复用宿主机同一实例的 DB 1**（生产 DB 0，经 `host.docker.internal` 访问，宿主机 Redis 需放开 Docker 网关 `172.17.0.1`，只绑回环时容器连不上）；数据在独立的测试数据目录。`DEBUG=1` + 整站 HTTP Basic（`TEST_BASIC_AUTH_USER` / `TEST_BASIC_AUTH_PASSWORD`，凭据只在服务器环境文件；`/healthz/` 豁免；首次通过后种 30 天签名 Cookie `club_test_gate`），页面顶部常驻 **TEST 横幅**，三个 Cookie 名带 `test_` 前缀以隔离同主机名下的生产。服务器命令：`sudo -u clubdeploy /opt/club-test/scripts/deploy.sh {status|logs|deploy test-<sha12>|down}`；部署失败自动回滚到 `.last-good`。首次搭建与冲突处理见 `test-env` 分支的 `deploy/test/README.md`。
+**预演环境（test）**：**自动跟 `develop`**——push `develop` 后 `test-env.yml` 把 `develop` 合并进长期部署分支 `test-env`、构建 `:test-<sha12>` 镜像并部署（默认关闭，仓库变量 `TEST_ENV_ENABLED=true` 才跑）。应用 + PostgreSQL 在独立 compose 项目 `club-test` 里；容器只绑回环 `18003`，由宿主 nginx 在 `52603` 上做 TLS 终结（复用生产 IP 证书）再反代过去，入口为 `https://…:52603/`；旧浏览器只读版另有明文 `52604`（只服务 `/legacy/`，仅供 IE6 手工直连，页面不挂链接——生产 IP 带 HSTS，现代浏览器会把链接升级到该端口 → 400）。**Redis 复用宿主机同一实例的 DB 1**（生产 DB 0，经 `host.docker.internal` 访问，宿主机 Redis 需放开 Docker 网关 `172.17.0.1`，只绑回环时容器连不上）；数据在独立的测试数据目录。`DEBUG=1` + 整站 HTTP Basic（`TEST_BASIC_AUTH_USER` / `TEST_BASIC_AUTH_PASSWORD`，凭据只在服务器环境文件；`/healthz/` 豁免；首次通过后种 30 天签名 Cookie `club_test_gate`），页面顶部常驻 **TEST 横幅**，三个 Cookie 名带 `test_` 前缀以隔离同主机名下的生产。服务器命令：`sudo -u clubdeploy /opt/club-test/scripts/deploy.sh {status|logs|deploy test-<sha12>|down}`；部署失败自动回滚到 `.last-good`。首次搭建与冲突处理见 `test-env` 分支的 `deploy/test/README.md`。
 
 ## 备份与恢复要点
 

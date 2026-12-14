@@ -93,7 +93,7 @@ Django（config.asgi:application）
 - **多端登录与登录保护**：同一账号最多 3 台设备同时保持登录态，第 4 台登录自动顶掉最久未活动的那台；被顶设备收到 `session_superseded` 下线提示。同一账号 10 分钟内成功登录达到 5 次后，新登录会短暂进入保护期。
 - **账号安全中心**：登录方式（密码 / 邮箱 / 安全问题 / 滚动密钥 / 恢复代码）、设备列表与登录记录集中在一页；设备信任只由「在这台设备完成过一次二次验证」写入，新设备登录要过 202 挑战，没有任何二次验证方式的账号本次豁免并提示绑定（见 [ADR-0029](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/adr/0029-account-security-center.md)）。后台可「封禁该设备」（立即下线、禁止再登录）。
 - **风控封禁**：R1 扫描敏感路径 / R2 404 洪水 / R3 登录撞库三条规则自动封 IP 网段（IPv4 `/32`、IPv6 `/64`），默认即拦；登录用户与 `/auth/` `/admin/` 等入口永不被封，缓存故障放行。`RISK_BAN=0` 是应急总闸，R2 可在「频控策略」单独关；解封走后台动作或 `manage.py lift_ban`（都会清缓存）。
-- **附件与私有媒体**：全站文件统一走附件模型；身份证明等审计材料存放在非公开位置，只能经鉴权接口读取。
+- **附件与私有媒体**：全站文件统一走附件模型；身份证明等审计材料存放在非公开位置，只能经鉴权接口读取。2026-12 起普通附件也按宿主受众鉴权：`file_url` 指向 `/attachments/{id}/file/`，`/media/attachments/` 在 nginx 层是 `internal`（外部直链 404），响应 `no-store`，撤权即失效。
 - **发布与升级**：容器 CD——CI 构建镜像 → `deploy.sh stage` 登记 → 夜间窗口内重建容器（apply 前 `pg_dump`、健康检查失败自动回滚）；版本号走 SemVer（`release.yml` + Milestone），版本 Release 附一份 `club-<sha>.tar.gz`。旧更新守护进程已于 2026-11-20 弃用、2026-11-21 删除（见[部署与运维](Operations)）。
 
 ## 延伸阅读

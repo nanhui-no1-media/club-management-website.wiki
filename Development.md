@@ -35,7 +35,7 @@
 
 CI 没有独立的 `migrate` 步骤：迁移的完整性由测试套件在测试库上自动应用验证。
 
-镜像与部署是另两条工作流：`image.yml` 在 push `main` / `develop` 或手动 dispatch 时构建镜像并推 `ghcr.io`（develop 的镜像供预演环境；dispatch 也推，供发布收尾补镜像）；`deploy.yml` 只在 `main` 的 Image 成功后执行 `deploy.sh stage` 登记，真正的切换在夜间窗口内；`test-env.yml` 在 push `develop` 时自动更新 `test-env` 分支、构建 `:test-<sha12>` 并部署预演环境（默认关闭，仓库变量 `TEST_ENV_ENABLED=true` 才跑）。版本与发行说明走 `release.yml`（线上可查 `/version/`、`/changelog/`；合并后没触发 workflow 时用 `-f finish=1` 补收尾，见[发布流程](https://github.com/nhyzcms/club-management-website/blob/main/RELEASING.md)），版本 Release 另附 `club-<version>-debug.tar.gz` 调试包（源码 + 便携 test 编排）。
+镜像与部署是另两条工作流：`image.yml` 在 push `main` / `develop` 或手动 dispatch 时构建镜像并推 `ghcr.io`（develop 的镜像供预演环境；dispatch 也推，供发布收尾补镜像）；`deploy.yml` 只在 `main` 的 Image 成功后执行 `deploy.sh stage` 登记，真正的切换在夜间窗口内；`test-env.yml` 在 push `develop` 时自动更新 `test-env` 分支、构建 `:test-<sha12>` 并部署预演环境（默认关闭，仓库变量 `TEST_ENV_ENABLED=true` 才跑）。版本与发行说明走 `release.yml`（线上可查 `/version/`、`/changelog/`、`/changelog/history/`；合并后没触发 workflow 时用 `-f finish=1` 补收尾，见[发布流程](https://github.com/nhyzcms/club-management-website/blob/main/RELEASING.md)），版本 Release 另附 `club-<version>-debug.tar.gz` 调试包（源码 + 便携 test 编排）。
 
 本地复现 CI 的等价命令：
 
