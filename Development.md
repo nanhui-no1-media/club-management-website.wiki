@@ -28,7 +28,7 @@
 | `backend` | push `main` / `develop`、任意 PR | `uv sync --frozen` → `uv run python manage.py test` |
 | `frontend` | 同上 | Node 22 → `npm ci && npm run build` → 断言 SurveyJS 产物存在 |
 | `frontend-test` | 同上 | Node 22 → `npm ci` → `npm test`（Vitest 单元 / 组件测试） |
-| `e2e` | 见下 | 复用 `frontend` 构建产物 → 安装 chromium → `npx playwright test`（自动起独立库与服务） |
+| `e2e` | 见下 | 复用 `frontend` 构建产物 → 安装 chromium / firefox / webkit → 按 `--project` 逐个 `npx playwright test --project=<name>`（每个内核独立库与服务、互不污染；三内核约 12–15 分钟） |
 | `release` | push `main` | 打包 `club-<sha>.tar.gz` + `.sha256`；仅当该提交带 `v*` tag 时挂到对应 Release（每个版本一份） |
 
 `e2e` 的闸门在 **step 层**（job 总会启动并报 success，避免必需检查停在 skipped）：**只有 PR→`main` 与 push `main` 真跑**；其余（PR→`develop`、push `develop`、`ci:full` 标签）一律 no-op（约 8 秒仍报 success）——develop 的集成验证交给预演环境，不再每次推 develop 都烧一遍浏览器全量。
@@ -43,7 +43,7 @@ CI 没有独立的 `migrate` 步骤：迁移的完整性由测试套件在测试
 uv sync --frozen && uv run python manage.py test             # backend job
 cd frontend && npm ci && npm run build                       # frontend job
 cd frontend && npm test                                      # frontend-test job
-cd frontend && npx playwright test                           # e2e job（自动起独立库与服务；首次需装浏览器）
+cd frontend && npx playwright test --project=chromium        # e2e job 本地快跑（自动起独立库与服务；首次需装三内核浏览器）
 ```
 
 合并即进入镜像构建；**合并 ≠ 上线**——生产切换在夜间窗口内由 `club-deploy.timer` 完成（机制见[部署与运维](Operations)）。
@@ -53,7 +53,7 @@ cd frontend && npx playwright test                           # e2e job（自动�
 - 提交前跑**全量测试**并保证全绿：`uv run python manage.py test`；开发中可按 app / 模块单跑（如 `uv run python manage.py test accounts`）。`manage.py check` 可做项目配置自检。
 - **改动模型必须随代码提交迁移文件**：用 `makemigrations` 生成并入库提交。测试库靠迁移搭建——迁移缺失或损坏会让 `backend` job 直接失败。
 - 测试环境有两项提速设置（密码哈希切 MD5、邮件走内存后端），仅在测试运行时生效，不影响生产。
-- 前端测试：`cd frontend && npm test`（Vitest 单元 / 组件测试）；浏览器 E2E `cd frontend && npx playwright test`（Playwright，chromium；自动起独立库与服务，首次需 `npx playwright install chromium --with-deps`）。涉及 UI 的 PR 仍建议在描述中附验证路径或预览图。
+- 前端测试：`cd frontend && npm test`（Vitest 单元 / 组件测试）；浏览器 E2E `cd frontend && npx playwright test`（Playwright，chromium · firefox · webkit 三内核；本地快跑加 `--project=chromium`；自动起独立库与服务，首次需 `npx playwright install chromium firefox webkit --with-deps`；CI 三内核各自独立起库逐个跑）。涉及 UI 的 PR 仍建议在描述中附验证路径或预览图。
 - **不要在生产服务器上跑测试或构建**：生产机资源很小（2 核 / 2 GB 内存），测试与构建请交 CI（或自己的机器）。
 
 ## 前端构建注意
