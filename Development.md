@@ -59,7 +59,8 @@ cd frontend && npx playwright test --project=chromium        # e2e job 本地快
 ## 前端构建注意
 
 - Node.js 以 **22** 为准（CI 固定值）；依赖用 `npm ci` 按 lockfile 安装。
-- 生产构建 `npm run build`：webpack 打包 → 拷贝 SurveyJS 静态文件 → 运行两个产物断言脚本（缺文件即构建失败）。升级 `survey-*` / Chart.js 后必须重跑 `npm run copy-surveyjs`。
+- 生产构建 `npm run build`：webpack 打包 → `gzip-live2d`（为 `.moc3` 生成 `.gz` 预压缩文件）→ 拷贝 SurveyJS 静态文件 → 运行两个产物断言脚本（缺文件即构建失败）。升级 `survey-*` / Chart.js 后必须重跑 `npm run copy-surveyjs`。
+- **样式归属**：跨页复用的类名放全局 `cobalt.css`（页面全是 `React.lazy` 分包，域 CSS 只在对应 chunk 加载后生效）；全局 reset 清零了 margin，纵向容器要显式 `flex-direction: column; gap: var(--s-*)`，相邻圆角块至少留 `--s-2`。
 - 构建报内存不足（`ERR_WORKER_OUT_OF_MEMORY`）时加大 Node 堆重试：`NODE_OPTIONS="--max-old-space-size=4096" npm run build`——这是机器内存压力，不是代码问题。
 - 开发服务器默认 3000 端口，将后端前缀代理到 `http://localhost:8000`；前端没有 `process.env` 注入，环境差异靠相对路径 + 代理抹平。
 - **新增后端 API 前缀的登记点**：在 `config/urls.py` 挂载（SPA 入口之前），并在 `frontend/webpack.config.js` 的 `devServer.proxy` 登记——漏后者，开发态请求会被 dev server 吞掉（生产已无 catch-all，不会被 SPA 截走）。站内一级页面另需加入 `SPA_PATH_PREFIXES` 白名单。

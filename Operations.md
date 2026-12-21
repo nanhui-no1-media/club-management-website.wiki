@@ -148,14 +148,6 @@ sudo docker exec -it club-app sh                         # 容器内排障（镜
 
 > `systemctl status|restart|stop club` 已失效：`club.service` 于 2026-11-20 删除。
 
-维护拦截（全站 503，写维护旗标文件而非数据库）：
-
-```bash
-sudo docker exec club-app python manage.py maintenance on --message "机房维护，预计 30 分钟"
-sudo docker exec club-app python manage.py maintenance status
-sudo docker exec club-app python manage.py maintenance off
-```
-
 身份有效期兜底（撤销过期管理员、停用超期未认证账号；登录 / 请求时的惰性检查只覆盖活跃账号，建议配 cron / systemd timer 定期执行）：
 
 ```bash
@@ -205,7 +197,7 @@ sudo docker exec club-app python manage.py lift_ban 203.0.113.7     # 解除单�
 sudo docker exec club-app python manage.py lift_ban all             # 解除全部
 ```
 
-`RISK_BAN=0` 是应急总闸（改 `.env` 后需重建容器）；R2（404 洪水）可在「频控策略」单独关掉，R1/R3 继续生效。
+`RISK_BAN=0` 是应急总闸（改 `.env` 后需重建容器）；R2（404 洪水）可在「频控策略」单独关掉，R1/R3/R6 继续生效。
 
 问卷附件回收（问卷文件题为匿名上传，落台账；默认只预演，确认后加 `--apply`）：
 
@@ -220,9 +212,9 @@ sudo docker exec club-app python manage.py sweep_survey_uploads --days 14   # �
 - **访问 502 Bad Gateway**：常见原因是容器未启动 / 崩溃、socket 文件缺失或权限不对、SELinux 未打标签。依次看 `deploy.sh status`、`docker ps`、`docker logs club-app`、`run/` 目录与 Nginx 日志。注意 Nginx 的 502 错误页指向维护页，浏览器看到的未必是默认错误页——先以日志定因。
 - **403 / 429 等语义**：`403 registration_closed` / `verification_closed` 表示站点策略关闭了对应开关；`429 login_throttled` 表示登录失败次数超限（响应带 `Retry-After`）；`409 login_protection` 表示同一账号 10 分钟内成功登录已达 5 次，新登录被短暂挡住；`401 session_superseded` 表示会话被顶替 / 手动下线（多端登录）。CSRF 失效检查 Cookie 与 `X-Forwarded-Proto`；Host 被拒检查 `ALLOWED_HOSTS`。
 - **静态文件 / 图片 404**：重跑 `sudo docker exec club-app python manage.py collectstatic --noinput`；核对静态根、媒体根与 Nginx 的 `/static/`、`/media/` 别名一致；首页白屏先看 `docker logs club-app` 与镜像冒烟（前端产物打包在镜像里，宿主机没有 `frontend/dist`）。
-- **`database is locked`**：SQLite 部署保持单 worker（不要直接调大；需要多 worker 先切 PostgreSQL + Redis）；不要绕过维护旗标手工迁移——更新流程先拦访问再迁移正是为了避免并发写；避免热点写操作同时发生。
+- **`database is locked`**：SQLite 部署保持单 worker（不要直接调大；需要多 worker 先切 PostgreSQL + Redis）；`deploy.sh apply` 在旧容器仍提供服务时跑 `migrate`——迁移必须向后兼容（expand / contract），破坏性变更要分两次发；避免热点写操作同时发生。
 - **WebSocket 连不上 / 约一分钟断一次**：检查 Nginx 是否带 `proxy_http_version 1.1` 与 `Upgrade` / `Connection` 头（80 与 443 两个 server 块都要）、空闲超时是否设为长值（如 7 天）；确认启动脚本是 `UvicornWorker`、单 worker、`config.asgi:application` 写法。页面功能不受影响：评论、私信、通知走 HTTP，只是不实时推送。
-- **全站一直 503（维护页不撤）**：用 `maintenance status` 查看原因；`reason=update` 只可能是旧更新器时代遗留的旗标（更新器已删除，容器部署不写它）——看 `docker logs club-app` 与 `/var/log/club-deploy.log`，用 `deploy.sh now <tag>` / `rollback` 收尾，必要时 `maintenance off`。
+- **站点返回 503 / 502（整站不可用）**：维护模式已删除（2026-12-20），站点不会再有 503 维护页；整站不可用多半是容器没起来或反代异常：看 `deploy.sh status`、`sudo docker logs club-app --tail 200` 与 `/var/log/nginx/error.log`，用 `deploy.sh rollback` 或 `deploy.sh now <tag>` 恢复。
 
 更多故障场景（容器升级不生效等）与完整命令清单见[仓库部署文档](https://github.com/nhyzcms/club-management-website/blob/documentation/docs/operations/deployment.md)。
 
